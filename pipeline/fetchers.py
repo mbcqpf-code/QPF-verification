@@ -84,11 +84,28 @@ def fetch_stage4_24h(valid_end_utc: datetime) -> np.ndarray:
             dt = valid_end_utc - timedelta(hours=offset_h)
             ymd = dt.strftime("%Y%m%d")
             hh = dt.strftime("%H")
-            url = (
-                f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/pcpanl/prod/"
-                f"pcpanl.{ymd}/st4_conus.{ymd}{hh}.06h.grb2"
-            )
-            vals, lon, lat, _ = _download_grib_field(url, tmpdir)
+            urls = [
+                f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/pcpanl/prod/pcpanl.{ymd}/st4_conus.{ymd}{hh}.06h.grb2",
+                f"https://ftpprd.ncep.noaa.gov/data/nccf/com/pcpanl/prod/pcpanl.{ymd}/st4_conus.{ymd}{hh}.06h.grb2",
+            ]
+            p = tmpdir / f"st4_conus.{ymd}{hh}.06h.grb2"
+            fetched = False
+            last_err = None
+            for url in urls:
+                try:
+                    r = requests.get(url, timeout=45)
+                    r.raise_for_status()
+                    if r.content[:4] != b"GRIB":
+                        raise RuntimeError(f"Non-GRIB response ({len(r.content)} bytes) from {url}")
+                    p.write_bytes(r.content)
+                    fetched = True
+                    break
+                except Exception as exc:
+                    last_err = exc
+            if not fetched:
+                raise RuntimeError(f"Stage IV {ymd}{hh} unavailable on NOMADS/ftpprd: {last_err}")
+
+            vals, lon, lat, _ = _read_grib_eccodes_single(p)
             grid = regrid_to_conus(vals * MM_TO_IN, lon, lat, max_dist_deg=0.15)
             if total is None:
                 total = grid
