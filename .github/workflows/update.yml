@@ -11,6 +11,11 @@ on:
         required: false
         default: "0"
         type: string
+      models:
+        description: "Optional comma-separated model IDs only (e.g. nbm); leave blank for all"
+        required: false
+        default: ""
+        type: string
       force:
         description: "Re-download existing PNGs"
         required: false
