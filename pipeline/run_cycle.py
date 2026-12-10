@@ -211,9 +211,10 @@ def prune_old_periods(data_dir: Path, now_utc: datetime, retain_days: int) -> No
 
 def build_manifest(data_dir: Path, now_utc: datetime) -> None:
     """Scan `data_dir` and write manifest.json for the web UI."""
-    periods: list[dict] = []
+    verified_periods: list[dict] = []
+    upcoming_periods: list[dict] = []
 
-    for p_dir in sorted(data_dir.iterdir(), reverse=True):
+    for p_dir in sorted(data_dir.iterdir()):
         if not p_dir.is_dir():
             continue
         dt = dt_from_period_id(p_dir.name)
@@ -233,16 +234,27 @@ def build_manifest(data_dir: Path, now_utc: datetime) -> None:
             continue
 
         is_12z = dt.hour == 12
-        periods.append(
-            {
-                "id": p_dir.name,
-                "valid_end_utc": dt.strftime("%Y-%m-%dT%H:00:00Z"),
-                "shift": "12Z-12Z" if is_12z else "00Z-00Z",
-                "init_cycle": "00Z" if is_12z else "12Z",
-                "has_stage4": has_stage4,
-                "available": available,
-            }
-        )
+        date_str = dt.strftime("%Y-%m-%d")
+        entry = {
+            "id": p_dir.name,
+            "date": date_str,
+            "valid_date": date_str,
+            "label": f"{dt.strftime('%b %d')} ({'12Z' if is_12z else '00Z'})",
+            "valid_end_utc": dt.strftime("%Y-%m-%dT%H:00:00Z"),
+            "shift": "12Z-12Z" if is_12z else "00Z-00Z",
+            "init_cycle": "00Z" if is_12z else "12Z",
+            "has_stage4": has_stage4,
+            "available": available,
+        }
+        if has_stage4:
+            verified_periods.append(entry)
+        else:
+            upcoming_periods.append(entry)
+
+    # Newest verified Stage IV period first, then upcoming forecasts (nearest first)
+    verified_periods.sort(key=lambda p: p["id"], reverse=True)
+    upcoming_periods.sort(key=lambda p: p["id"])
+    periods = verified_periods + upcoming_periods
 
     manifest = {
         "generated_utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
