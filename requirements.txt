@@ -1,0 +1,8 @@
+herbie-data>=2026.11.0
+xarray>=2024.10.0
+cfgrib>=0.9.14
+eccodes>=2.38.0
+numpy>=2.0.0
+scipy>=1.14.0
+Pillow>=10.4.0
+requests>=2.32.0
