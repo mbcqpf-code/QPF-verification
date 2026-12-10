@@ -1,8 +1,7 @@
-"""Main twice-daily orchestrator: ingest forecasts, verify vs Stage IV over CONUS, prune PNGs."""
-
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
@@ -11,12 +10,22 @@ import shutil
 import traceback
 from typing import Callable
 
-import numpy as np
+from herbie import config as herbie_config  # Ensures config.toml exists before threading
 
 from .fetchers import (
+    fetch_aigfs_24h,
+    fetch_cmc_24h,
+    fetch_cmc_reg_24h,
     fetch_ecmwf_24h,
+    fetch_ecmwf_ens_mean_24h,
+    fetch_gefs_mean_24h,
     fetch_gfs_24h,
+    fetch_hrrr_24h,
+    fetch_nbm_24h,
+    fetch_ndfd_24h,
     fetch_refsbm_24h,
+    fetch_rrfs_det_24h,
+    fetch_rrfs_member_24h,
     fetch_stage4_24h,
     fetch_wpc_24h,
 )
@@ -33,14 +42,18 @@ from .grid import (
     load_data_png,
     save_data_png,
 )
-from .metrics import compute_verification
+from .metrics import THRESHOLDS_IN, compute_verification
 
 PERIOD_RE = re.compile(r"^(\d{8})_(00|12)Z$")
 MODEL_PNG_RE = re.compile(r"^([a-z0-9_-]+)_d([1-7])\.png$")
 
-# Phase 1 active models (expand this registry as you add the remaining adapters)
+# Full 20-model registry matching your WPC QPF verification lineup
 MODEL_REGISTRY: list[dict] = [
+    # Official
     {"id": "wpc", "label": "WPC", "group": "Official", "max_lead": 7, "fn": fetch_wpc_24h},
+    {"id": "ndfd", "label": "NDFD", "group": "Official", "max_lead": 3, "fn": fetch_ndfd_24h},
+    {"id": "nbm", "label": "NBM", "group": "Official", "max_lead": 7, "fn": fetch_nbm_24h},
+    # Global
     {"id": "gfs", "label": "GFS", "group": "Global", "max_lead": 7, "fn": fetch_gfs_24h},
     {
         "id": "ecmwf",
@@ -49,6 +62,10 @@ MODEL_REGISTRY: list[dict] = [
         "max_lead": 7,
         "fn": lambda init, lead: fetch_ecmwf_24h(init, lead, model="ifs"),
     },
+    {"id": "cmc", "label": "CMC", "group": "Global", "max_lead": 7, "fn": fetch_cmc_24h},
+    {"id": "cmc_reg", "label": "CMC reg", "group": "Global", "max_lead": 3, "fn": fetch_cmc_reg_24h},
+    # AI
+    {"id": "aigfs", "label": "AIGFS", "group": "AI", "max_lead": 7, "fn": fetch_aigfs_24h},
     {
         "id": "aifs",
         "label": "AIFS",
@@ -56,7 +73,36 @@ MODEL_REGISTRY: list[dict] = [
         "max_lead": 7,
         "fn": lambda init, lead: fetch_ecmwf_24h(init, lead, model="aifs"),
     },
+    # Ensemble Means
+    {
+        "id": "aifs_ens",
+        "label": "AIFS ens mean",
+        "group": "Ensemble",
+        "max_lead": 7,
+        "fn": lambda init, lead: fetch_ecmwf_ens_mean_24h(init, lead, model="aifs"),
+    },
+    {
+        "id": "ifs_ens",
+        "label": "IFS mean",
+        "group": "Ensemble",
+        "max_lead": 7,
+        "fn": lambda init, lead: fetch_ecmwf_ens_mean_24h(init, lead, model="ifs"),
+    },
+    {"id": "gefs_ens", "label": "GEFS mean", "group": "Ensemble", "max_lead": 7, "fn": fetch_gefs_mean_24h},
+    # CAMs & RRFS Members
     {"id": "refsbm", "label": "REFSbm", "group": "CAM", "max_lead": 2, "fn": fetch_refsbm_24h},
+    {"id": "rrfs", "label": "RRFS", "group": "CAM", "max_lead": 3, "fn": fetch_rrfs_det_24h},
+    {"id": "hrrr", "label": "HRRR", "group": "CAM", "max_lead": 1, "fn": fetch_hrrr_24h},
+    *[
+        {
+            "id": f"rrfs{m}",
+            "label": f"RRFS{m}",
+            "group": "CAM",
+            "max_lead": 2,
+            "fn": (lambda mem: lambda init, lead: fetch_rrfs_member_24h(init, lead, member=mem))(m),
+        }
+        for m in range(1, 6)
+    ],
 ]
 
 
@@ -91,72 +137,91 @@ def determine_recent_valid_ends(now_utc: datetime, count: int = 4) -> list[datet
     return [latest - timedelta(hours=12 * i) for i in range(count)]
 
 
+def _ingest_single_model(
+    cfg: dict,
+    data_dir: Path,
+    init_utc: datetime,
+    leads_override: list[int] | None,
+    force: bool,
+) -> list[str]:
+    model_id: str = cfg["id"]
+    max_lead: int = cfg["max_lead"]
+    fetcher: Callable[[datetime, int], object] = cfg["fn"]
+    leads = leads_override if leads_override is not None else list(range(1, max_lead + 1))
+    logs: list[str] = []
+
+    for lead in leads:
+        if lead > max_lead:
+            continue
+        valid_end = init_utc + timedelta(hours=12 + 24 * lead)
+        p_id = period_id_from_dt(valid_end)
+        out_dir = data_dir / p_id
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out_png = out_dir / f"{model_id}_d{lead}.png"
+
+        if out_png.exists() and not force:
+            logs.append(f"  [SKIP] {p_id}/{out_png.name} already exists")
+            continue
+
+        try:
+            grid_in = fetcher(init_utc, lead)
+            save_data_png(grid_in, str(out_png))
+            logs.append(f"  [OK]   {p_id}/{out_png.name} (init {init_utc:%Y%m%d %HZ})")
+        except Exception as exc:
+            logs.append(f"  [WARN] {model_id} D{lead} ({p_id}) failed: {exc}")
+            traceback.print_exc(limit=1)
+    return logs
+
+
 def ingest_cycle(
     data_dir: Path,
     init_utc: datetime,
     leads_override: list[int] | None = None,
     force: bool = False,
+    workers: int = 4,
 ) -> None:
-    """Download forecasts for a single 00Z/12Z init cycle and write Data-PNGs."""
-    print(f"\n=== Ingesting model cycle {init_utc:%Y-%m-%d %HZ} ===")
-    for cfg in MODEL_REGISTRY:
-        model_id: str = cfg["id"]
-        max_lead: int = cfg["max_lead"]
-        fetcher: Callable[[datetime, int], object] = cfg["fn"]
-        leads = leads_override if leads_override is not None else list(range(1, max_lead + 1))
+    """Download forecasts for a single 00Z/12Z init cycle in parallel across models."""
+    _ = herbie_config
+    print(f"\n=== Ingesting {len(MODEL_REGISTRY)} models for cycle {init_utc:%Y-%m-%d %HZ} (workers={workers}) ===")
+    if workers <= 1:
+        for cfg in MODEL_REGISTRY:
+            for line in _ingest_single_model(cfg, data_dir, init_utc, leads_override, force):
+                print(line, flush=True)
+        return
 
-        for lead in leads:
-            if lead > max_lead:
-                continue
-            # Both 00Z and 12Z cycles map lead_day 1 -> F12-36 (valid_end = init + 36h)
-            valid_end = init_utc + timedelta(hours=12 + 24 * lead)
-            p_id = period_id_from_dt(valid_end)
-            out_dir = data_dir / p_id
-            out_dir.mkdir(parents=True, exist_ok=True)
-            out_png = out_dir / f"{model_id}_d{lead}.png"
-
-            if out_png.exists() and not force:
-                print(f"  [SKIP] {p_id}/{out_png.name} already exists")
-                continue
-
-            try:
-                grid_in = fetcher(init_utc, lead)
-                save_data_png(grid_in, str(out_png))
-                print(f"  [OK]   {p_id}/{out_png.name} (init {init_utc:%Y%m%d %HZ})")
-            except Exception as exc:
-                print(f"  [WARN] {model_id} D{lead} ({p_id}) failed: {exc}")
-                traceback.print_exc(limit=2)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futs = {
+            pool.submit(_ingest_single_model, cfg, data_dir, init_utc, leads_override, force): cfg["id"]
+            for cfg in MODEL_REGISTRY
+        }
+        for fut in as_completed(futs):
+            for line in fut.result():
+                print(line, flush=True)
 
 
-def _record_needs_upgrade(record: dict | None) -> bool:
-    """Return True if an existing score entry lacks CONUS masking, 5" thresh, or h/m/fa/n."""
-    if not record or not record.get("conus_masked"):
+def _needs_upgrade(entry: dict) -> bool:
+    """Re-verify older entries that lack the CONUS land mask, 3"/5" bins, or pooled counts."""
+    if entry.get("domain") != "conus_land":
         return True
-    thresholds = record.get("thresholds", {})
-    if "3.00" not in thresholds or "5.00" not in thresholds:
-        return True
-    sample = thresholds.get("0.25", {})
-    return "h" not in sample or "n" not in sample
+    th = entry.get("thresholds", {})
+    sample = th.get("0.25", {})
+    return ("5.00" not in th) or ("h" not in sample)
 
 
-def update_stage4_and_verify(
-    data_dir: Path,
-    now_utc: datetime,
-    conus_mask: np.ndarray,
-    refresh_count: int = 4,
-) -> None:
-    """Refresh Stage IV for recent valid periods and recompute CONUS-only verification."""
+def update_stage4_and_verify(data_dir: Path, now_utc: datetime, refresh_count: int = 4) -> None:
+    """Refresh Stage IV for recent valid periods and recompute CONUS-land verification scores."""
     scores_path = data_dir / "scores.json"
     scores: dict = json.loads(scores_path.read_text()) if scores_path.exists() else {}
+    conus_mask = get_conus_mask(data_dir)
+    print(f"\n=== CONUS Land Mask active: {int(conus_mask.sum()):,} land cells / {conus_mask.size:,} total ===")
 
     recent_ends = determine_recent_valid_ends(now_utc, count=refresh_count)
-    print(f"\n=== Refreshing Stage IV for last {len(recent_ends)} valid periods ===")
+    print(f"=== Refreshing Stage IV for last {len(recent_ends)} valid periods ===")
 
     refreshed_ids: set[str] = set()
     for valid_end in recent_ends:
         p_id = period_id_from_dt(valid_end)
         p_dir = data_dir / p_id
-        # Only pull Stage IV if we have at least one forecast folder waiting for it
         if not p_dir.exists():
             continue
         obs_png = p_dir / "stage4.png"
@@ -168,8 +233,7 @@ def update_stage4_and_verify(
         except Exception as exc:
             print(f"  [WARN] Stage IV {p_id} failed: {exc}")
 
-    # Verify any period that has stage4.png and was refreshed or needs schema/mask upgrade
-    print("\n=== Computing CONUS-land-only verification scores ===")
+    print("\n=== Computing CONUS-land verification scores ===")
     for p_dir in sorted(data_dir.iterdir()):
         if not p_dir.is_dir() or not PERIOD_RE.match(p_dir.name):
             continue
@@ -187,7 +251,7 @@ def update_stage4_and_verify(
                 continue
             model_id, lead_str = m.group(1), m.group(2)
             existing = p_scores.get(model_id, {}).get(lead_str)
-            if not _record_needs_upgrade(existing) and p_id not in refreshed_ids:
+            if existing and p_id not in refreshed_ids and not _needs_upgrade(existing):
                 continue
 
             if obs_grid is None:
@@ -200,7 +264,7 @@ def update_stage4_and_verify(
                 ets_025 = metrics["thresholds"].get("0.25", {}).get("ets")
                 print(
                     f"  [VER]  {p_id} {model_id} D{lead_str} | "
-                    f"CONUS pts={metrics['valid_pts']} MAE={metrics['mae']:.3f}\" ETS(0.25)={ets_025}"
+                    f"MAE={metrics['mae']:.3f}\" ETS(0.25)={ets_025} ({metrics['n_pts']:,} CONUS pts)"
                 )
 
     scores_path.write_text(json.dumps(scores, separators=(",", ":")))
@@ -221,8 +285,8 @@ def prune_old_periods(data_dir: Path, now_utc: datetime, retain_days: int) -> No
 
     if removed:
         print(
-            f"\n=== Pruned {len(removed)} expired PNG folder(s) "
-            f"(kept historical stats in scores.json): {', '.join(removed)} ==="
+            f"\n=== Pruned {len(removed)} expired image folder(s) (scores.json history preserved): "
+            f"{', '.join(removed)} ==="
         )
 
 
@@ -268,14 +332,14 @@ def build_manifest(data_dir: Path, now_utc: datetime) -> None:
         else:
             upcoming_periods.append(entry)
 
-    # Newest verified Stage IV period first, then upcoming forecasts (nearest first)
     verified_periods.sort(key=lambda p: p["id"], reverse=True)
     upcoming_periods.sort(key=lambda p: p["id"])
     periods = verified_periods + upcoming_periods
 
     manifest = {
         "generated_utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "verification_domain": "CONUS_LAND",
+        "verification_domain": "CONUS Land Only (excl. water, Canada, Mexico)",
+        "thresholds": [f"{t:.2f}" for t in THRESHOLDS_IN],
         "grid": {
             "width": GRID_W,
             "height": GRID_H,
@@ -298,13 +362,14 @@ def build_manifest(data_dir: Path, now_utc: datetime) -> None:
         "periods": periods,
     }
     (data_dir / "manifest.json").write_text(json.dumps(manifest, indent=2))
-    print(f"\n=== Wrote manifest.json ({len(periods)} period(s)) ===")
+    print(f"\n=== Wrote manifest.json ({len(periods)} period(s), {len(MODEL_REGISTRY)} models) ===")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run QPF ingest, Stage IV verification, and prune.")
     parser.add_argument("--data-dir", type=Path, default=Path("site/data"))
     parser.add_argument("--retain-days", type=int, default=30)
+    parser.add_argument("--workers", type=int, default=4)
     parser.add_argument(
         "--init",
         type=str,
@@ -323,25 +388,16 @@ def main() -> None:
         else determine_latest_init_cycle(now_utc)
     )
 
-    # Load or build the strict CONUS-land mask (cached at data/conus_mask.png, ~3 KB)
-    conus_mask = get_conus_mask(args.data_dir / "conus_mask.png")
-    conus_pts = int(np.sum(conus_mask))
-    print(
-        f"=== CONUS land mask ready: {conus_pts:,} / {GRID_W * GRID_H:,} "
-        f"grid cells ({100.0 * conus_pts / (GRID_W * GRID_H):.1f}%) ==="
-    )
-
     # First-run bootstrap: pull 1 recent verified Day-1 case so the UI has scores immediately
     has_existing_stage4 = any(args.data_dir.glob("*/stage4.png"))
     if not has_existing_stage4 and not args.skip_bootstrap:
         latest_completed = determine_recent_valid_ends(now_utc, count=1)[0]
         bootstrap_init = latest_completed - timedelta(hours=36)
         print(f"Fresh archive detected — bootstrapping Day 1 for {period_id_from_dt(latest_completed)}")
-        ingest_cycle(args.data_dir, bootstrap_init, leads_override=[1], force=args.force)
+        ingest_cycle(args.data_dir, bootstrap_init, leads_override=[1], force=args.force, workers=args.workers)
 
-    # Normal run: ingest latest full cycle, verify strictly over CONUS land, prune PNGs, build manifest
-    ingest_cycle(args.data_dir, init_utc, force=args.force)
-    update_stage4_and_verify(args.data_dir, now_utc, conus_mask=conus_mask, refresh_count=4)
+    ingest_cycle(args.data_dir, init_utc, force=args.force, workers=args.workers)
+    update_stage4_and_verify(args.data_dir, now_utc, refresh_count=4)
     prune_old_periods(args.data_dir, now_utc, retain_days=args.retain_days)
     build_manifest(args.data_dir, now_utc)
 
