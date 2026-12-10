@@ -222,9 +222,9 @@
               <div id="cursor-hud" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono bg-[#0f172a] border border-slate-800 rounded-lg px-3 py-1.5 min-h-[34px] tabular-nums">
                 <span class="text-slate-400">Hover map to inspect Lat/Lon, Forecast, Stage IV &amp; Diff</span>
               </div>
-              <div class="flex flex-col gap-0.5 min-w-[280px] sm:min-w-[420px]">
-                <div id="colorbar-strip" class="h-3 rounded-sm overflow-hidden flex border border-slate-700"></div>
-                <div id="colorbar-labels" class="flex justify-between text-[9px] font-mono text-slate-400 px-0.5 tabular-nums"></div>
+              <div class="flex flex-col gap-0.5 min-w-[300px] sm:min-w-[520px] xl:min-w-[600px]">
+                <div id="colorbar-strip" class="h-3.5 rounded-sm overflow-hidden flex border border-slate-700"></div>
+                <div id="colorbar-labels" class="grid grid-cols-18 text-[8.5px] sm:text-[9px] font-mono text-slate-400 tabular-nums text-center"></div>
               </div>
             </div>
           </div>
@@ -294,31 +294,43 @@
 
     <!-- ==================== TAB 3: SCORECARD & 30-DAY TRENDS ==================== -->
     <section id="view-scorecard" class="hidden flex-col gap-4">
+      <!-- Window Selector & Bulk Summary Bar -->
+      <div class="bg-[#0f172a] border border-slate-800 rounded-xl p-3.5 shadow-sm flex flex-col gap-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Window</span>
+            <div id="window-pills" class="flex flex-wrap items-center bg-[#080d18] p-0.5 rounded-lg border border-slate-800 tabular-nums"></div>
+          </div>
+          <div id="bulk-method-badge" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30"></div>
+        </div>
+        <div id="bulk-summary-strip" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono text-slate-400 border-t border-slate-800/80 pt-2 tabular-nums"></div>
+      </div>
+
       <!-- Top Row: Ranked Table + Scatter Plot -->
       <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <div class="xl:col-span-7 bg-[#0f172a] border border-slate-800 rounded-xl overflow-hidden shadow-sm flex flex-col">
           <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-sm font-bold text-slate-100">Single-Period Ranked Scorecard</h2>
+              <h2 id="scorecard-title" class="text-sm font-bold text-slate-100">Ranked Model Scorecard</h2>
               <p id="scorecard-subtitle" class="text-xs font-mono text-slate-400 tabular-nums"></p>
             </div>
             <span class="text-[11px] text-slate-400">Click any row to inspect on map</span>
           </div>
-          <div class="overflow-x-auto max-h-[420px]">
+          <div class="overflow-x-auto max-h-[440px]">
             <table class="w-full text-left border-collapse text-xs">
               <thead class="sticky top-0 bg-slate-900 border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
                 <tr>
                   <th class="py-2.5 px-2.5 font-semibold">#</th>
                   <th class="py-2.5 px-2.5 font-semibold">Model</th>
-                  <th class="py-2.5 px-2.5 font-semibold">Group</th>
+                  <th class="py-2.5 px-2 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('cases')">N <span id="sort-cases"></span></th>
                   <th class="py-2.5 px-2.5 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('ets')">ETS <span id="sort-ets">▼</span></th>
                   <th class="py-2.5 px-2.5 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('fbias')">Freq Bias <span id="sort-fbias"></span></th>
                   <th class="py-2.5 px-2.5 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('fss')">FSS <span id="sort-fss"></span></th>
-                  <th class="py-2.5 px-2.5 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('pod')">POD <span id="sort-pod"></span></th>
-                  <th class="py-2.5 px-2.5 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('far')">FAR <span id="sort-far"></span></th>
-                  <th class="py-2.5 px-2.5 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('mae')">MAE <span id="sort-mae"></span></th>
-                  <th class="py-2.5 px-2.5 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('bias')">Bias <span id="sort-bias"></span></th>
-                  <th class="py-2.5 px-2.5 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('max_fcst')">Max <span id="sort-max_fcst"></span></th>
+                  <th class="py-2.5 px-2 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('pod')">POD <span id="sort-pod"></span></th>
+                  <th class="py-2.5 px-2 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('far')">FAR <span id="sort-far"></span></th>
+                  <th class="py-2.5 px-2 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('mae')">MAE <span id="sort-mae"></span></th>
+                  <th class="py-2.5 px-2 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('bias')">Bias <span id="sort-bias"></span></th>
+                  <th class="py-2.5 px-2 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('obs_pts')">Event Pts <span id="sort-obs_pts"></span></th>
                 </tr>
               </thead>
               <tbody id="scorecard-tbody" class="divide-y divide-slate-800/70 font-mono tabular-nums"></tbody>
@@ -339,17 +351,19 @@
         </div>
       </div>
 
-      <!-- Bottom Row: 30-Day Rolling Trend Chart -->
+      <!-- Bottom Row: Rolling / Long-Term Verification Trend Chart -->
       <div class="bg-[#0f172a] border border-slate-800 rounded-xl p-4 shadow-sm flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
           <div>
-            <h2 class="text-sm font-bold text-slate-100">30-Day Rolling Verification Trend</h2>
-            <p id="trend-subtitle" class="text-xs text-slate-400">Toggle models and metric below to track skill over verified dates</p>
+            <h2 id="trend-title" class="text-sm font-bold text-slate-100">Verification Time Series</h2>
+            <p id="trend-subtitle" class="text-xs text-slate-400">Toggle models and metric below to track skill across the selected window</p>
           </div>
           <div class="flex items-center gap-2">
             <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Metric</span>
             <div class="flex items-center bg-[#080d18] p-0.5 rounded-lg border border-slate-800">
               <button id="trend-metric-ets" onclick="setTrendMetric('ets')" class="px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-all">ETS</button>
+              <button id="trend-metric-fbias" onclick="setTrendMetric('fbias')" class="px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-all">Freq Bias</button>
+              <button id="trend-metric-fss" onclick="setTrendMetric('fss')" class="px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-all">FSS</button>
               <button id="trend-metric-mae" onclick="setTrendMetric('mae')" class="px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-all">MAE (in)</button>
             </div>
           </div>
@@ -396,7 +410,7 @@
     let LON_MIN = -126.0, LON_MAX = -66.0;
     let LAT_MIN = 23.0,   LAT_MAX = 50.0;
     let LOG_MIN_IN = 0.01;
-    let LOG_MAX_IN = 15.0;
+    let LOG_MAX_IN = 25.0;
     let BYTE_TO_IN = new Float32Array(256);
 
     function rebuildLut() {
@@ -410,7 +424,17 @@
     }
     rebuildLut();
 
-    const THRESHOLDS = ['0.01', '0.10', '0.25', '0.50', '1.00', '2.00'];
+    const THRESHOLDS = ['0.01', '0.10', '0.25', '0.50', '1.00', '2.00', '3.00', '5.00'];
+    const SCORECARD_WINDOWS = [
+      { id: 'single', label: 'Single Case', days: 0 },
+      { id: '5d',     label: 'Last 5d',     days: 5 },
+      { id: '10d',    label: 'Last 10d',    days: 10 },
+      { id: '15d',    label: 'Last 15d',    days: 15 },
+      { id: '30d',    label: 'Last 30d',    days: 30 },
+      { id: '60d',    label: 'Last 60d',    days: 60 },
+      { id: '90d',    label: 'Last 90d',    days: 90 },
+      { id: 'all',    label: 'All History', days: Infinity },
+    ];
     const LEADS = [
       { day: 1, label: 'Day 1', fhr: 'F12–F36' },
       { day: 2, label: 'Day 2', fhr: 'F36–F60' },
@@ -421,21 +445,26 @@
       { day: 7, label: 'Day 7', fhr: 'F156–F180' },
     ];
 
-    // Authentic NWS/WPC 24-hr QPF discrete color ramp
+    // Official WPC 18-Bin 24-hr QPF Color Curve
     const WPC_SCALE = [
-      { val: 0.01,  hex: '#a6f28f', rgb: [166, 242, 143] },
-      { val: 0.10,  hex: '#3dba3d', rgb: [61, 186, 61] },
-      { val: 0.25,  hex: '#127a12', rgb: [18, 122, 18] },
-      { val: 0.50,  hex: '#5cb8ff', rgb: [92, 184, 255] },
-      { val: 0.75,  hex: '#1c75ff', rgb: [28, 117, 255] },
-      { val: 1.00,  hex: '#002db3', rgb: [0, 45, 179] },
-      { val: 1.50,  hex: '#fff033', rgb: [255, 240, 51] },
-      { val: 2.00,  hex: '#ff9500', rgb: [255, 149, 0] },
-      { val: 3.00,  hex: '#e61919', rgb: [230, 25, 25] },
-      { val: 4.00,  hex: '#990000', rgb: [153, 0, 0] },
-      { val: 5.00,  hex: '#e600e6', rgb: [230, 0, 230] },
-      { val: 7.00,  hex: '#8a2be2', rgb: [138, 43, 226] },
-      { val: 10.00, hex: '#f3e8ff', rgb: [243, 232, 255] },
+      { val: 0.01,  tick: '0.01', hex: '#98f030', rgb: [152, 240, 48] },
+      { val: 0.10,  tick: '0.10', hex: '#52c426', rgb: [82, 196, 38] },
+      { val: 0.25,  tick: '0.25', hex: '#39821e', rgb: [57, 130, 30] },
+      { val: 0.50,  tick: '0.50', hex: '#24487e', rgb: [36, 72, 126] },
+      { val: 0.75,  tick: '0.75', hex: '#4286f4', rgb: [66, 134, 244] },
+      { val: 1.00,  tick: '1.0',  hex: '#5cb6e8', rgb: [92, 182, 232] },
+      { val: 1.25,  tick: '1.25', hex: '#7cf0ee', rgb: [124, 240, 238] },
+      { val: 1.50,  tick: '1.5',  hex: '#9368cb', rgb: [147, 104, 203] },
+      { val: 1.75,  tick: '1.75', hex: '#9c30e8', rgb: [156, 48, 232] },
+      { val: 2.00,  tick: '2.0',  hex: '#841484', rgb: [132, 20, 132] },
+      { val: 2.50,  tick: '2.5',  hex: '#7d140c', rgb: [125, 20, 12] },
+      { val: 3.00,  tick: '3.0',  hex: '#b8260e', rgb: [184, 38, 14] },
+      { val: 4.00,  tick: '4.0',  hex: '#dc4d14', rgb: [220, 77, 20] },
+      { val: 5.00,  tick: '5.0',  hex: '#ee821e', rgb: [238, 130, 30] },
+      { val: 7.00,  tick: '7.0',  hex: '#c98c24', rgb: [201, 140, 36] },
+      { val: 10.00, tick: '10',   hex: '#f6d63b', rgb: [246, 214, 59] },
+      { val: 15.00, tick: '15',   hex: '#fff63c', rgb: [255, 246, 60] },
+      { val: 20.00, tick: '20+',  hex: '#f4b0ba', rgb: [244, 176, 186] },
     ];
 
     // Diverging Bias / Diff discrete ramp (Forecast - Stage IV, inches)
@@ -497,9 +526,10 @@
       loopTimer: null,
 
       gridSlots: [],         // [{ modelId, lead }, ...] (4 slots)
+      scoreWindow: '30d',    // 'single' | '5d' | '10d' | '15d' | '30d' | '60d' | '90d' | 'all'
       sortKey: 'ets',
       sortAsc: false,
-      trendMetric: 'ets',    // 'ets' | 'mae'
+      trendMetric: 'ets',    // 'ets' | 'fbias' | 'fss' | 'mae'
       trendModels: [],
 
       hoverGrid: null,       // { gx, gy }
@@ -563,6 +593,48 @@
 
     function getScoreObj(periodId, modelId, lead) {
       return state.scores?.[periodId]?.[modelId]?.[String(lead)] || null;
+    }
+
+    function parsePeriodIdMeta(id) {
+      if (!id || id.length < 12) return null;
+      const y = Number(id.slice(0, 4)), m = Number(id.slice(4, 6)), d = Number(id.slice(6, 8));
+      const hh = id.slice(9, 11);
+      if (!y || !m || !d || (hh !== '00' && hh !== '12')) return null;
+      const ts = Date.UTC(y, m - 1, d, Number(hh), 0, 0);
+      return {
+        id,
+        date: `${id.slice(0, 4)}-${id.slice(4, 6)}-${id.slice(6, 8)}`,
+        shift: hh === '12' ? '12Z-12Z' : '00Z-00Z',
+        ts,
+      };
+    }
+
+    // Returns ALL verified period IDs present in scores.json (even older than 30d PNG archive)
+    function getAllScorePeriods() {
+      const list = [];
+      for (const id of Object.keys(state.scores || {})) {
+        const meta = parsePeriodIdMeta(id);
+        if (!meta) continue;
+        if (state.shiftFilter !== 'ALL' && meta.shift !== state.shiftFilter) continue;
+        list.push(meta);
+      }
+      list.sort((a, b) => a.ts - b.ts);
+      return list;
+    }
+
+    function getWindowScorePeriods() {
+      const all = getAllScorePeriods();
+      if (all.length === 0) return [];
+      if (state.scoreWindow === 'single') {
+        const cur = getCurrentPeriod();
+        const found = cur ? all.find(p => p.id === cur.id) : null;
+        return found ? [found] : [all[all.length - 1]];
+      }
+      const winObj = SCORECARD_WINDOWS.find(w => w.id === state.scoreWindow) || SCORECARD_WINDOWS[4];
+      if (!Number.isFinite(winObj.days)) return all;
+      const latestTs = all[all.length - 1].ts;
+      const cutoffTs = latestTs - winObj.days * 86400000;
+      return all.filter(p => p.ts > cutoffTs);
     }
 
     function fmtNum(val, digits = 3, suffix = '') {
@@ -736,7 +808,7 @@
           LAT_MIN = manifest.grid.lat_min ?? 23.0;
           LAT_MAX = manifest.grid.lat_max ?? 50.0;
           LOG_MIN_IN = manifest.grid.log_min_in ?? 0.01;
-          LOG_MAX_IN = manifest.grid.log_max_in ?? 15.0;
+          LOG_MAX_IN = manifest.grid.log_max_in ?? 25.0;
           decodeCanvas.width = GRID_W;
           decodeCanvas.height = GRID_H;
           rebuildLut();
@@ -764,6 +836,7 @@
         state.periodId = (firstVerified || state.periods[0]).id;
         state.modelId = state.models[0]?.id || 'wpc';
         state.trendModels = state.models.slice(0, 6).map(m => m.id);
+        state.scoreWindow = Object.keys(scores).length > 1 ? '30d' : 'single';
         reconcileSelection();
       } catch (err) {
         console.info('Falling back to DEMO MODE:', err.message);
@@ -861,7 +934,7 @@
 
       const verified = [];
       const endDate = new Date(Date.UTC(2026, 11, 9));
-      for (let d = 0; d < 15; d++) {
+      for (let d = 0; d < 90; d++) {
         const dt = new Date(endDate.getTime() - d * 86400000);
         const ymd = dt.toISOString().slice(0, 10).replace(/-/g, '');
         const iso = dt.toISOString().slice(0, 10);
@@ -871,7 +944,8 @@
           state.models.forEach(m => {
             available[m.id] = Array.from({ length: m.max_lead }, (_, i) => i + 1);
           });
-          verified.push({
+          // Only keep 30 days in manifest.periods (matching 30-day PNG archive), but 90 days in scores.json!
+          const pObj = {
             id,
             date: iso,
             valid_date: iso,
@@ -881,7 +955,58 @@
             init_cycle: is12z ? '00Z' : '12Z',
             has_stage4: true,
             available,
-          });
+          };
+          if (d < 30) verified.push(pObj);
+
+          // Generate 90-day scores.json history with exact contingency table counts (h, m, fa, n)
+          state.scores[id] = {};
+          const dayRng = mulberry32(hashStr(id + '_day'));
+          const eventSkill = 0.85 + dayRng() * 0.25;
+          const totalN = 120000;
+          for (const m of state.models) {
+            state.scores[id][m.id] = {};
+            for (let lead = 1; lead <= m.max_lead; lead++) {
+              const rng = mulberry32(hashStr(`${id}_${m.id}_${lead}`));
+              const base = m.skill * Math.pow(0.87, lead - 1) * eventSkill;
+              const mae = +(0.035 + (1 - base) * 0.18 + rng() * 0.025).toFixed(4);
+              const meanBias = +((m.bias - 1) * 0.3 + (rng() - 0.5) * 0.05).toFixed(4);
+              const maxObs = +(1.8 + dayRng() * 4.5).toFixed(2);
+              const maxFcst = +(maxObs * (m.bias + (rng() - 0.5) * 0.25)).toFixed(2);
+              const thresholds = {};
+              THRESHOLDS.forEach((tStr, tIdx) => {
+                const obsPts = Math.round(18000 * Math.pow(0.38, tIdx) * (0.4 + dayRng() * 1.2));
+                if (obsPts < 5) {
+                  thresholds[tStr] = { ets: null, fbias: null, fss: 1.0, pod: null, far: null, obs_pts: 0, h: 0, m: 0, fa: 0, n: totalN };
+                  return;
+                }
+                const pod = Math.max(0.05, Math.min(0.95, base * 0.78 * Math.pow(0.86, tIdx) + (rng() - 0.5) * 0.08));
+                const fbias = Math.max(0.55, Math.min(1.55, m.bias + (rng() - 0.5) * (0.14 + tIdx * 0.03)));
+                const h = Math.round(obsPts * pod);
+                const miss = Math.max(0, obsPts - h);
+                const fa = Math.max(0, Math.round(obsPts * fbias) - h);
+                const hRand = ((h + miss) * (h + fa)) / totalN;
+                const denom = h + miss + fa - hRand;
+                const ets = denom > 0 ? +((h - hRand) / denom).toFixed(4) : null;
+                const far = (h + fa) > 0 ? +(fa / (h + fa)).toFixed(4) : null;
+                const fss = +Math.max(0.08, Math.min(0.96, (ets || 0.1) + 0.19 + (rng() - 0.5) * 0.05)).toFixed(4);
+                thresholds[tStr] = {
+                  ets,
+                  fbias: +((h + fa) / obsPts).toFixed(4),
+                  fss,
+                  pod: +(h / obsPts).toFixed(4),
+                  far,
+                  obs_pts: obsPts,
+                  h,
+                  m: miss,
+                  fa,
+                  n: totalN,
+                };
+              });
+              state.scores[id][m.id][String(lead)] = {
+                mae, bias: meanBias, rmse: +(mae * 1.6).toFixed(4), max_fcst: maxFcst, max_obs: maxObs, thresholds,
+              };
+            }
+          }
         }
       }
 
@@ -906,39 +1031,10 @@
       });
 
       state.periods = [...verified, ...upcoming];
-
-      for (const p of verified) {
-        state.scores[p.id] = {};
-        const dayRng = mulberry32(hashStr(p.id + '_day'));
-        const eventSkill = 0.85 + dayRng() * 0.25;
-        for (const m of state.models) {
-          state.scores[p.id][m.id] = {};
-          for (let lead = 1; lead <= m.max_lead; lead++) {
-            const rng = mulberry32(hashStr(`${p.id}_${m.id}_${lead}`));
-            const base = m.skill * Math.pow(0.87, lead - 1) * eventSkill;
-            const mae = +(0.035 + (1 - base) * 0.18 + rng() * 0.025).toFixed(4);
-            const meanBias = +((m.bias - 1) * 0.3 + (rng() - 0.5) * 0.05).toFixed(4);
-            const maxObs = +(1.8 + dayRng() * 3.5).toFixed(2);
-            const maxFcst = +(maxObs * (m.bias + (rng() - 0.5) * 0.25)).toFixed(2);
-            const thresholds = {};
-            THRESHOLDS.forEach((tStr, tIdx) => {
-              const ets = +Math.max(0.03, Math.min(0.80, base * 0.65 * (1 - tIdx * 0.11) + (rng() - 0.5) * 0.07)).toFixed(4);
-              const fbias = +Math.max(0.5, Math.min(1.65, m.bias + (rng() - 0.5) * (0.14 + tIdx * 0.04))).toFixed(4);
-              const fss = +Math.max(0.08, Math.min(0.95, ets + 0.18 + (rng() - 0.5) * 0.05)).toFixed(4);
-              const pod = +Math.max(0.05, Math.min(0.95, ets + 0.14 + (fbias - 1) * 0.25)).toFixed(4);
-              const far = +Math.max(0.05, Math.min(0.90, 1 - pod / Math.max(0.25, fbias))).toFixed(4);
-              thresholds[tStr] = { ets, fbias, fss, pod, far, obs_pts: Math.round(15000 * Math.pow(0.42, tIdx)) };
-            });
-            state.scores[p.id][m.id][String(lead)] = {
-              mae, bias: meanBias, rmse: +(mae * 1.6).toFixed(4), max_fcst: maxFcst, max_obs: maxObs, thresholds,
-            };
-          }
-        }
-      }
-
       state.periodId = verified[0].id;
       state.modelId = 'wpc';
       state.trendModels = state.models.map(m => m.id);
+      state.scoreWindow = '30d';
       reconcileSelection();
     }
 
@@ -1205,11 +1301,13 @@
           `<div class="flex-1 bg-slate-800"></div>`,
           ...wet.map(c => `<div class="flex-1" style="background:${c}"></div>`),
         ].join('');
+        labels.className = 'flex justify-between text-[9px] font-mono text-slate-400 px-0.5 tabular-nums';
         labels.innerHTML = `<span>-3.0" Dry</span><span>-1.0"</span><span>-0.25"</span><span>0.0"</span><span>+0.25"</span><span>+1.0"</span><span>+3.0" Wet</span>`;
       } else {
-        strip.innerHTML = WPC_SCALE.map(c => `<div class="flex-1" style="background:${c.hex}"></div>`).join('');
-        labels.innerHTML = ['0.01', '0.10', '0.25', '0.50', '1.0', '1.5', '2.0', '3.0', '5.0', '10+']
-          .map(l => `<span>${l}</span>`).join('');
+        strip.innerHTML = WPC_SCALE.map(c => `<div class="flex-1" style="background:${c.hex}" title="≥ ${c.val}&quot;"></div>`).join('');
+        labels.className = 'grid text-[8px] sm:text-[9px] font-mono text-slate-400 tabular-nums text-center';
+        labels.style.gridTemplateColumns = `repeat(${WPC_SCALE.length}, minmax(0, 1fr))`;
+        labels.innerHTML = WPC_SCALE.map(c => `<span>${c.tick}</span>`).join('');
       }
     }
 
@@ -1491,7 +1589,7 @@
       document.getElementById('grid-legend-list').innerHTML = WPC_SCALE.map(c => `
         <div class="flex items-center gap-1.5">
           <span class="w-3.5 h-3.5 rounded-sm border border-black/25 shrink-0" style="background:${c.hex}"></span>
-          <span>${c.val >= 10 ? '10+"' : c.val.toFixed(2) + '"'}</span>
+          <span>${c.tick}${c.tick.includes('+') ? '"' : '"'}</span>
         </div>`).join('');
     }
 
@@ -1528,32 +1626,122 @@
     }
 
     // =========================================================================
-    // 11. TAB 3: SCORECARD & NATIVE HIDPI CANVAS CHARTS
+    // 11. TAB 3: SCORECARD (SINGLE + BULK MULTI-DAY) & NATIVE HIDPI CHARTS
     // =========================================================================
+    function aggregateModelOverPeriods(periods, modelId, lead, thresh) {
+      let cases = 0;
+      let sumH = 0, sumM = 0, sumFA = 0, sumN = 0, hasContingency = true;
+      let etsSum = 0, etsCnt = 0;
+      let fbSum = 0, fbCnt = 0;
+      let podSum = 0, podCnt = 0;
+      let farSum = 0, farCnt = 0;
+      let fssSum = 0, fssCnt = 0;
+      let maeSum = 0, maeCnt = 0;
+      let biasSum = 0, biasCnt = 0;
+      let obsPtsTotal = 0;
+
+      for (const p of periods) {
+        const sc = getScoreObj(p.id, modelId, lead);
+        if (!sc) continue;
+        cases++;
+        if (sc.mae != null) { maeSum += sc.mae; maeCnt++; }
+        if (sc.bias != null) { biasSum += sc.bias; biasCnt++; }
+        const t = sc.thresholds?.[thresh];
+        if (!t) continue;
+        if (t.obs_pts != null) obsPtsTotal += t.obs_pts;
+        if (t.fss != null) { fssSum += t.fss; fssCnt++; }
+        if (t.ets != null) { etsSum += t.ets; etsCnt++; }
+        if (t.fbias != null) { fbSum += t.fbias; fbCnt++; }
+        if (t.pod != null) { podSum += t.pod; podCnt++; }
+        if (t.far != null) { farSum += t.far; farCnt++; }
+
+        if (t.h != null && t.m != null && t.fa != null && t.n != null) {
+          sumH += t.h; sumM += t.m; sumFA += t.fa; sumN += t.n;
+        } else {
+          hasContingency = false;
+        }
+      }
+
+      if (cases === 0) return null;
+
+      let ets = null, fbias = null, pod = null, far = null, pooled = false;
+      if (hasContingency && sumN > 0) {
+        pooled = true;
+        const hRand = ((sumH + sumM) * (sumH + sumFA)) / sumN;
+        const denom = sumH + sumM + sumFA - hRand;
+        ets = denom > 0 ? (sumH - hRand) / denom : null;
+        fbias = (sumH + sumM) > 0 ? (sumH + sumFA) / (sumH + sumM) : null;
+        pod = (sumH + sumM) > 0 ? sumH / (sumH + sumM) : null;
+        far = (sumH + sumFA) > 0 ? sumFA / (sumH + sumFA) : null;
+      } else {
+        ets = etsCnt > 0 ? etsSum / etsCnt : null;
+        fbias = fbCnt > 0 ? fbSum / fbCnt : null;
+        pod = podCnt > 0 ? podSum / podCnt : null;
+        far = farCnt > 0 ? farSum / farCnt : null;
+      }
+
+      return {
+        cases,
+        pooled,
+        ets,
+        fbias,
+        fss: fssCnt > 0 ? fssSum / fssCnt : null,
+        pod,
+        far,
+        mae: maeCnt > 0 ? maeSum / maeCnt : null,
+        bias: biasCnt > 0 ? biasSum / biasCnt : null,
+        obs_pts: obsPtsTotal,
+      };
+    }
+
     function renderScorecardView() {
-      const period = getCurrentPeriod();
-      if (!period) return;
+      const winPeriods = getWindowScorePeriods();
       const leadObj = LEADS[state.lead - 1];
-      document.getElementById('scorecard-subtitle').textContent =
-        `Valid ${getPeriodDate(period)} (${period.shift}) · ${leadObj.label} (${leadObj.fhr}) · Threshold ≥ ${state.thresh}"`;
+      const winObj = SCORECARD_WINDOWS.find(w => w.id === state.scoreWindow) || SCORECARD_WINDOWS[4];
+
+      // Window pills
+      document.getElementById('window-pills').innerHTML = SCORECARD_WINDOWS.map(w => {
+        const active = state.scoreWindow === w.id;
+        return `<button onclick="setScoreWindow('${w.id}')" class="px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-all ${
+          active ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-400 hover:text-slate-100'
+        }">${w.label}</button>`;
+      }).join('');
 
       const rows = [];
+      let anyPooled = false;
       state.models.forEach(m => {
-        if (!getAvailableLeads(period, m.id).includes(state.lead)) return;
-        const sc = getScoreObj(period.id, m.id, state.lead);
-        const t = sc?.thresholds?.[state.thresh];
-        rows.push({
-          m,
-          ets: t?.ets ?? null,
-          fbias: t?.fbias ?? null,
-          fss: t?.fss ?? null,
-          pod: t?.pod ?? null,
-          far: t?.far ?? null,
-          mae: sc?.mae ?? null,
-          bias: sc?.bias ?? null,
-          max_fcst: sc?.max_fcst ?? null,
-        });
+        const agg = aggregateModelOverPeriods(winPeriods, m.id, state.lead, state.thresh);
+        if (!agg) return;
+        if (agg.pooled) anyPooled = true;
+        rows.push({ m, ...agg });
       });
+
+      const methodBadge = document.getElementById('bulk-method-badge');
+      if (state.scoreWindow === 'single') {
+        methodBadge.textContent = 'Single-Case Verification';
+      } else if (anyPooled) {
+        methodBadge.textContent = 'Pooled Contingency (Exact WPC Bulk)';
+      } else {
+        methodBadge.textContent = 'Mean Daily Aggregate';
+      }
+
+      const dateRange = winPeriods.length > 0
+        ? (winPeriods.length === 1 ? `${winPeriods[0].date} (${winPeriods[0].shift})` : `${winPeriods[0].date} → ${winPeriods[winPeriods.length - 1].date}`)
+        : 'No verified periods';
+
+      document.getElementById('bulk-summary-strip').innerHTML = `
+        <span>Domain: <strong class="text-emerald-400">CONUS Land</strong></span>
+        <span>Window: <strong class="text-slate-200">${winObj.label}</strong></span>
+        <span>Shift: <strong class="text-slate-200">${state.shiftFilter}</strong></span>
+        <span>Lead: <strong class="text-sky-400">${leadObj.label} (${leadObj.fhr})</strong></span>
+        <span>Thresh: <strong class="text-sky-400">≥ ${state.thresh}"</strong></span>
+        <span>Cases: <strong class="text-emerald-400">${winPeriods.length}</strong></span>
+        <span>Range: <strong class="text-slate-200">${dateRange}</strong></span>`;
+
+      document.getElementById('scorecard-title').textContent =
+        state.scoreWindow === 'single' ? 'Single-Case Ranked Scorecard' : `Bulk Ranked Scorecard (${winObj.label})`;
+      document.getElementById('scorecard-subtitle').textContent =
+        `${dateRange} · ${leadObj.label} · Threshold ≥ ${state.thresh}"`;
 
       rows.sort((a, b) => {
         const av = a[state.sortKey], bv = b[state.sortKey];
@@ -1565,34 +1753,44 @@
         return (av - bv) * dir;
       });
 
-      ['ets', 'fbias', 'fss', 'pod', 'far', 'mae', 'bias', 'max_fcst'].forEach(k => {
+      ['cases', 'ets', 'fbias', 'fss', 'pod', 'far', 'mae', 'bias', 'obs_pts'].forEach(k => {
         const el = document.getElementById(`sort-${k}`);
         if (el) el.textContent = state.sortKey === k ? (state.sortAsc ? '▲' : '▼') : '';
       });
 
       const maxEts = Math.max(0.01, ...rows.map(r => r.ets || 0));
       const tbody = document.getElementById('scorecard-tbody');
-      if (!period.has_stage4 || rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="11" class="py-8 text-center text-slate-400">No verification scores for this period/lead (Stage IV pending).</td></tr>`;
+      if (winPeriods.length === 0 || rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="11" class="py-8 text-center text-slate-400">No verification scores for this window / lead / threshold.</td></tr>`;
       } else {
         tbody.innerHTML = rows.map((r, i) => {
+          const rank = i + 1;
+          const rankBadge = rank === 1
+            ? `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40 font-bold text-[10px]">1</span>`
+            : rank === 2
+              ? `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-slate-300/20 text-slate-200 border border-slate-400/40 font-bold text-[10px]">2</span>`
+              : rank === 3
+                ? `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/40 font-bold text-[10px]">3</span>`
+                : `<span class="text-slate-500 pl-1.5">${rank}</span>`;
+
           const barW = r.ets != null ? Math.max(4, Math.round((r.ets / maxEts) * 100)) : 0;
           const bCls = r.fbias == null
             ? 'text-slate-500'
-            : Math.abs(r.fbias - 1) <= 0.15
+            : (r.fbias >= 0.80 && r.fbias <= 1.25)
               ? 'bg-emerald-500/15 text-emerald-400'
-              : Math.abs(r.fbias - 1) <= 0.30
-                ? 'bg-amber-500/15 text-amber-400'
-                : 'bg-rose-500/15 text-rose-400';
+              : 'bg-amber-500/15 text-amber-400';
 
           return `
             <tr onclick="inspectModel('${r.m.id}', ${state.lead})" class="hover:bg-sky-500/10 cursor-pointer transition-colors">
-              <td class="py-2 px-2.5 text-slate-500">${i + 1}</td>
-              <td class="py-2 px-2.5 font-sans font-semibold text-slate-100 flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full shrink-0" style="background:${r.m.color}"></span>
-                ${r.m.label}
+              <td class="py-2 px-2.5">${rankBadge}</td>
+              <td class="py-2 px-2.5 font-sans font-semibold text-slate-100">
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full shrink-0" style="background:${r.m.color}"></span>
+                  <span>${r.m.label}</span>
+                  <span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">${r.m.group}</span>
+                </div>
               </td>
-              <td class="py-2 px-2.5 font-sans text-slate-400">${r.m.group}</td>
+              <td class="py-2 px-2 text-slate-400">${r.cases}</td>
               <td class="py-2 px-2.5">
                 <div class="flex items-center gap-2">
                   <span class="w-11 font-semibold text-sky-400">${fmtNum(r.ets, 3)}</span>
@@ -1603,11 +1801,11 @@
               </td>
               <td class="py-2 px-2.5"><span class="px-1.5 py-0.5 rounded ${bCls}">${fmtNum(r.fbias, 2)}</span></td>
               <td class="py-2 px-2.5 text-slate-300">${fmtNum(r.fss, 3)}</td>
-              <td class="py-2 px-2.5 text-slate-300">${fmtNum(r.pod, 3)}</td>
-              <td class="py-2 px-2.5 text-slate-300">${fmtNum(r.far, 3)}</td>
-              <td class="py-2 px-2.5 text-slate-300">${fmtNum(r.mae, 3)}</td>
-              <td class="py-2 px-2.5 text-slate-300">${r.bias != null ? (r.bias >= 0 ? '+' : '') + r.bias.toFixed(3) : '—'}</td>
-              <td class="py-2 px-2.5 text-slate-300">${fmtNum(r.max_fcst, 2, '"')}</td>
+              <td class="py-2 px-2 text-slate-300">${fmtNum(r.pod, 3)}</td>
+              <td class="py-2 px-2 text-slate-300">${fmtNum(r.far, 3)}</td>
+              <td class="py-2 px-2 text-slate-300">${fmtNum(r.mae, 3)}</td>
+              <td class="py-2 px-2 text-slate-300">${r.bias != null ? (r.bias >= 0 ? '+' : '') + r.bias.toFixed(3) : '—'}</td>
+              <td class="py-2 px-2 text-slate-400">${r.obs_pts ? r.obs_pts.toLocaleString() : '0'}</td>
             </tr>`;
         }).join('');
       }
@@ -1697,8 +1895,9 @@
     }
 
     function renderTrendControls() {
-      ['ets', 'mae'].forEach(m => {
+      ['ets', 'fbias', 'fss', 'mae'].forEach(m => {
         const btn = document.getElementById(`trend-metric-${m}`);
+        if (!btn) return;
         const active = state.trendMetric === m;
         btn.className = `px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-all ${
           active ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-400 hover:text-slate-100'
@@ -1722,7 +1921,12 @@
       const { ctx, w, h } = setupHiDPICanvas(canvas);
       ctx.clearRect(0, 0, w, h);
 
-      const periods = getFilteredPeriods().filter(p => p.has_stage4).sort((a, b) => a.id.localeCompare(b.id));
+      // Use selected window (or all history if 'single' is selected so the chart still shows context)
+      const periods = state.scoreWindow === 'single' ? getAllScorePeriods() : getWindowScorePeriods();
+      const winObj = SCORECARD_WINDOWS.find(w => w.id === state.scoreWindow) || SCORECARD_WINDOWS[4];
+      document.getElementById('trend-title').textContent =
+        `Verification Time Series (${state.scoreWindow === 'single' ? 'All History' : winObj.label} · ${periods.length} cases)`;
+
       if (periods.length === 0) {
         ctx.fillStyle = '#94a3b8';
         ctx.font = '12px "JetBrains Mono", monospace';
@@ -1741,15 +1945,21 @@
         const vals = periods.map(p => {
           const sc = getScoreObj(p.id, id, state.lead);
           if (!sc) return null;
-          return state.trendMetric === 'mae' ? sc.mae : (sc.thresholds?.[state.thresh]?.ets ?? null);
+          if (state.trendMetric === 'mae') return sc.mae;
+          if (state.trendMetric === 'fbias') return sc.thresholds?.[state.thresh]?.fbias ?? null;
+          if (state.trendMetric === 'fss') return sc.thresholds?.[state.thresh]?.fss ?? null;
+          return sc.thresholds?.[state.thresh]?.ets ?? null;
         });
         return { m, vals };
       });
 
       const isMae = state.trendMetric === 'mae';
+      const isFbias = state.trendMetric === 'fbias';
       const allVals = series.flatMap(s => s.vals).filter(v => v !== null && Number.isFinite(v));
-      const yMin = 0;
-      const yMax = isMae ? Math.max(0.15, Math.ceil((Math.max(0.05, ...allVals) * 1.2) * 20) / 20) : 0.90;
+      const yMin = isFbias ? 0.4 : 0;
+      const yMax = isMae
+        ? Math.max(0.15, Math.ceil((Math.max(0.05, ...allVals) * 1.2) * 20) / 20)
+        : isFbias ? 1.8 : 0.95;
 
       const sx = i => pad.l + (periods.length > 1 ? (i / (periods.length - 1)) * pw : pw / 2);
       const sy = v => pad.t + ph - ((Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin)) * ph;
@@ -1767,10 +1977,18 @@
         ctx.fillText(yv.toFixed(isMae ? 2 : 1), pad.l - 8, py + 3);
       }
 
+      if (isFbias) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56,189,248,0.45)';
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(1.0)); ctx.lineTo(pad.l + pw, sy(1.0)); ctx.stroke();
+        ctx.restore();
+      }
+
       const step = Math.max(1, Math.ceil(periods.length / 8));
       ctx.textAlign = 'center';
       for (let i = 0; i < periods.length; i += step) {
-        const dStr = getPeriodDate(periods[i]).slice(5);
+        const dStr = periods[i].date.slice(5);
         ctx.fillText(`${dStr} ${periods[i].shift.slice(0, 3)}`, sx(i), h - 14);
       }
 
@@ -1787,8 +2005,7 @@
         });
         ctx.stroke();
 
-        // Draw crisp markers (larger when only 1 verified date exists so it's immediately visible)
-        const radius = periods.length === 1 ? 5.5 : 3;
+        const radius = periods.length === 1 ? 5.5 : (periods.length > 60 ? 2 : 3);
         ctx.fillStyle = m.color;
         vals.forEach((v, i) => {
           if (v === null || v === undefined) return;
@@ -1821,6 +2038,7 @@
     function setThresh(t) { state.thresh = t; renderAll(); }
     function setModel(id) { state.modelId = id; renderAll(); }
     function setMapMode(mode) { state.mapMode = mode; renderMapView(); }
+    function setScoreWindow(win) { state.scoreWindow = win; renderScorecardView(); }
     function setTrendMetric(m) { state.trendMetric = m; renderTrendControls(); drawTrendCanvas(); }
     function toggleHelpModal(show) { document.getElementById('help-modal').classList.toggle('hidden', !show); }
     function setShiftFilter(sh) { state.shiftFilter = sh; renderAll(); }
