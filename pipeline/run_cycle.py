@@ -1,3 +1,5 @@
+"""Main twice-daily orchestrator: ingest forecasts, verify vs Stage IV over CONUS, prune PNGs."""
+
 from __future__ import annotations
 
 import argparse
@@ -8,6 +10,8 @@ import re
 import shutil
 import traceback
 from typing import Callable
+
+import numpy as np
 
 from .fetchers import (
     fetch_ecmwf_24h,
@@ -25,6 +29,7 @@ from .grid import (
     LOG_MIN_IN,
     LON_MAX,
     LON_MIN,
+    get_conus_mask,
     load_data_png,
     save_data_png,
 )
@@ -123,8 +128,24 @@ def ingest_cycle(
                 traceback.print_exc(limit=2)
 
 
-def update_stage4_and_verify(data_dir: Path, now_utc: datetime, refresh_count: int = 4) -> None:
-    """Refresh Stage IV for recent valid periods and recompute verification scores."""
+def _record_needs_upgrade(record: dict | None) -> bool:
+    """Return True if an existing score entry lacks CONUS masking, 5" thresh, or h/m/fa/n."""
+    if not record or not record.get("conus_masked"):
+        return True
+    thresholds = record.get("thresholds", {})
+    if "3.00" not in thresholds or "5.00" not in thresholds:
+        return True
+    sample = thresholds.get("0.25", {})
+    return "h" not in sample or "n" not in sample
+
+
+def update_stage4_and_verify(
+    data_dir: Path,
+    now_utc: datetime,
+    conus_mask: np.ndarray,
+    refresh_count: int = 4,
+) -> None:
+    """Refresh Stage IV for recent valid periods and recompute CONUS-only verification."""
     scores_path = data_dir / "scores.json"
     scores: dict = json.loads(scores_path.read_text()) if scores_path.exists() else {}
 
@@ -147,8 +168,8 @@ def update_stage4_and_verify(data_dir: Path, now_utc: datetime, refresh_count: i
         except Exception as exc:
             print(f"  [WARN] Stage IV {p_id} failed: {exc}")
 
-    # Verify any period that has stage4.png and either was refreshed or has unscored forecasts
-    print("\n=== Computing verification scores ===")
+    # Verify any period that has stage4.png and was refreshed or needs schema/mask upgrade
+    print("\n=== Computing CONUS-land-only verification scores ===")
     for p_dir in sorted(data_dir.iterdir()):
         if not p_dir.is_dir() or not PERIOD_RE.match(p_dir.name):
             continue
@@ -165,28 +186,28 @@ def update_stage4_and_verify(data_dir: Path, now_utc: datetime, refresh_count: i
             if not m:
                 continue
             model_id, lead_str = m.group(1), m.group(2)
-            already_scored = lead_str in p_scores.get(model_id, {})
-            if already_scored and p_id not in refreshed_ids:
+            existing = p_scores.get(model_id, {}).get(lead_str)
+            if not _record_needs_upgrade(existing) and p_id not in refreshed_ids:
                 continue
 
             if obs_grid is None:
                 obs_grid = load_data_png(str(obs_png))
 
             fcst_grid = load_data_png(str(png))
-            metrics = compute_verification(fcst_grid, obs_grid)
+            metrics = compute_verification(fcst_grid, obs_grid, domain_mask=conus_mask)
             if metrics:
                 p_scores.setdefault(model_id, {})[lead_str] = metrics
                 ets_025 = metrics["thresholds"].get("0.25", {}).get("ets")
                 print(
                     f"  [VER]  {p_id} {model_id} D{lead_str} | "
-                    f"MAE={metrics['mae']:.3f}\" ETS(0.25)={ets_025}"
+                    f"CONUS pts={metrics['valid_pts']} MAE={metrics['mae']:.3f}\" ETS(0.25)={ets_025}"
                 )
 
     scores_path.write_text(json.dumps(scores, separators=(",", ":")))
 
 
 def prune_old_periods(data_dir: Path, now_utc: datetime, retain_days: int) -> None:
-    """Remove valid-period folders and score entries older than `retain_days`."""
+    """Remove Data-PNG folders older than `retain_days` while preserving long-term scores.json."""
     cutoff = now_utc - timedelta(days=retain_days)
     removed: list[str] = []
 
@@ -198,15 +219,11 @@ def prune_old_periods(data_dir: Path, now_utc: datetime, retain_days: int) -> No
             shutil.rmtree(p_dir)
             removed.append(p_dir.name)
 
-    scores_path = data_dir / "scores.json"
-    if scores_path.exists() and removed:
-        scores = json.loads(scores_path.read_text())
-        for p_id in removed:
-            scores.pop(p_id, None)
-        scores_path.write_text(json.dumps(scores, separators=(",", ":")))
-
     if removed:
-        print(f"\n=== Pruned {len(removed)} expired period(s): {', '.join(removed)} ===")
+        print(
+            f"\n=== Pruned {len(removed)} expired PNG folder(s) "
+            f"(kept historical stats in scores.json): {', '.join(removed)} ==="
+        )
 
 
 def build_manifest(data_dir: Path, now_utc: datetime) -> None:
@@ -258,6 +275,7 @@ def build_manifest(data_dir: Path, now_utc: datetime) -> None:
 
     manifest = {
         "generated_utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "verification_domain": "CONUS_LAND",
         "grid": {
             "width": GRID_W,
             "height": GRID_H,
@@ -305,6 +323,14 @@ def main() -> None:
         else determine_latest_init_cycle(now_utc)
     )
 
+    # Load or build the strict CONUS-land mask (cached at data/conus_mask.png, ~3 KB)
+    conus_mask = get_conus_mask(args.data_dir / "conus_mask.png")
+    conus_pts = int(np.sum(conus_mask))
+    print(
+        f"=== CONUS land mask ready: {conus_pts:,} / {GRID_W * GRID_H:,} "
+        f"grid cells ({100.0 * conus_pts / (GRID_W * GRID_H):.1f}%) ==="
+    )
+
     # First-run bootstrap: pull 1 recent verified Day-1 case so the UI has scores immediately
     has_existing_stage4 = any(args.data_dir.glob("*/stage4.png"))
     if not has_existing_stage4 and not args.skip_bootstrap:
@@ -313,9 +339,9 @@ def main() -> None:
         print(f"Fresh archive detected — bootstrapping Day 1 for {period_id_from_dt(latest_completed)}")
         ingest_cycle(args.data_dir, bootstrap_init, leads_override=[1], force=args.force)
 
-    # Normal run: ingest latest full cycle, verify against Stage IV, prune, rebuild manifest
+    # Normal run: ingest latest full cycle, verify strictly over CONUS land, prune PNGs, build manifest
     ingest_cycle(args.data_dir, init_utc, force=args.force)
-    update_stage4_and_verify(args.data_dir, now_utc, refresh_count=4)
+    update_stage4_and_verify(args.data_dir, now_utc, conus_mask=conus_mask, refresh_count=4)
     prune_old_periods(args.data_dir, now_utc, retain_days=args.retain_days)
     build_manifest(args.data_dir, now_utc)
 
