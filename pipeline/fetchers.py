@@ -22,6 +22,10 @@ _ENDPOINT_LOCK = threading.Lock()
 _NDFD_LOCK = threading.Lock()
 _NDFD_MESSAGES: dict[datetime, tuple[np.ndarray, np.ndarray, np.ndarray]] | None = None
 _NDFD_FETCH_TRIED = False
+def clear_endpoint_cache() -> None:
+    """Free raw GRIB endpoint arrays between cycles during multi-day backfills."""
+    with _ENDPOINT_LOCK:
+        _ENDPOINT_CACHE.clear()
 
 
 def _scale_from_units(units: str, force_mm: bool = False) -> float:
