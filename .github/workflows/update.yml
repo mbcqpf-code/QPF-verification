@@ -1,0 +1,55 @@
+name: Update QPF Archive & Verification
+
+on:
+  schedule:
+    - cron: "30 10 * * *"   # 00Z models (12Z-12Z valid) + Stage IV backfill
+    - cron: "30 22 * * *"   # 12Z models (00Z-00Z valid) + Stage IV backfill
+  workflow_dispatch:        # Manual trigger for testing
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Pull existing 30-day archive from gh-pages (if exists)
+        run: |
+          mkdir -p site/data
+          git fetch origin gh-pages || true
+          if git show-ref --verify --quiet refs/remotes/origin/gh-pages; then
+            git archive origin/gh-pages data | tar -x -C site/ || true
+          fi
+
+      - name: Set up Python 3.12 & ecCodes
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - run: |
+          sudo apt-get update && sudo apt-get install -y libeccodes0
+          pip install -r requirements.txt
+
+      - name: Run ingestion, Stage IV verification & 30-day pruning
+        run: python -m pipeline.run_cycle --data-dir site/data --retain-days 30
+
+      - name: Copy web UI into site/
+        run: cp -r web/* site/
+
+      - name: Deploy single-commit orphan gh-pages branch
+        run: |
+          cd site
+          git init
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan gh-pages
+          git add .
+          git commit -m "Update QPF archive $(date -u +'%Y-%m-%d %H:%MZ')"
+          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
