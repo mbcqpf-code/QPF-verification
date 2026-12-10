@@ -460,6 +460,75 @@ def fetch_ecmwf_ens_mean_24h(init_utc: datetime, lead_day: int, model: str = "if
 # Environment Canada (MSC Datamart): CMC GDPS 15km & CMC reg RDPS 10km
 # ---------------------------------------------------------------------------
 _HREF_RE = re.compile(r'href="([^"]+\.grib2)"')
+_MSC_EXCLUDE = (
+    "rate", "prob", "type", "snow", "rain", "ice", "freez",
+    "liquid", "solid", "conv", "cond", "pcpn", "graupel", "hail",
+)
+
+
+def _read_grib_eccodes_with_steps(path: Path):
+    """Read first GRIB message + step interval and units using eccodes."""
+    with open(path, "rb") as f:
+        gid = eccodes.codes_grib_new_from_file(f)
+        if gid is None:
+            raise RuntimeError(f"Empty GRIB file: {path}")
+        try:
+            lats = eccodes.codes_get_double_array(gid, "latitudes")
+            lons = eccodes.codes_get_double_array(gid, "longitudes")
+            vals = eccodes.codes_get_values(gid).astype(np.float32)
+            missing = float(eccodes.codes_get(gid, "missingValue"))
+            units = str(eccodes.codes_get(gid, "units"))
+            try:
+                start_step = int(eccodes.codes_get(gid, "startStep"))
+                end_step = int(eccodes.codes_get(gid, "endStep"))
+            except Exception:
+                start_step, end_step = 0, 0
+            vals = np.where((vals == missing) | (vals >= 9998.0) | (vals < 0.0), np.nan, vals)
+            return vals, lons, lats, units, start_step, end_step
+        finally:
+            eccodes.codes_release(gid)
+
+
+def _pick_msc_precip_file(files: list[str], stamp_iso: str, stamp_old: str, fh3: str) -> str | None:
+    """Rank MSC Datamart GRIB2 filenames to pick total accumulated surface precip."""
+    candidates: list[tuple[int, str]] = []
+    for fn in files:
+        low = fn.lower()
+        if (stamp_iso not in fn) and (stamp_old not in fn):
+            continue
+        if (f"pt{fh3}h" not in low) and (f"_p{fh3}" not in low):
+            continue
+        if any(bad in low for bad in _MSC_EXCLUDE):
+            continue
+
+        is_precip = (
+            ("precip" in low and ("accum" in low or "total" in low or "_sfc_" in low))
+            or "apcp" in low
+            or "totalprecipitation" in low
+        )
+        if not is_precip:
+            continue
+
+        # Prefer total cumulative accumulation since F00; deprioritize 3h/6h sub-buckets
+        score = 0
+        if "accum24h" in low:
+            score += 50
+        elif "accum" in low and not any(k in low for k in ("accum1h", "accum3h", "accum6h", "accum12h")):
+            score += 40
+        elif "apcp" in low and not any(k in low for k in ("accum1h", "accum3h", "accum6h", "accum12h")):
+            score += 35
+        elif "totalprecip" in low:
+            score += 30
+        else:
+            score += 10
+        if "_sfc_" in low:
+            score += 5
+        candidates.append((score, fn))
+
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return candidates[0][1]
 
 
 def _fetch_msc_endpoint(model_path: str, res_dir: str, init_utc: datetime, fxx: int):
@@ -480,57 +549,71 @@ def _fetch_msc_endpoint(model_path: str, res_dir: str, init_utc: datetime, fxx: 
     ]
 
     chosen_url = None
+    seen_precip_hints: list[str] = []
     for base in base_urls:
         try:
             r = requests.get(base, timeout=30)
             if r.status_code != 200:
                 continue
             files = _HREF_RE.findall(r.text)
-            for fn in files:
-                low = fn.lower()
-                if (stamp_iso not in fn) and (stamp_old not in fn):
-                    continue
-                if ("totalprecipitation" in low or "apcp" in low) and "rate" not in low and "prob" not in low:
-                    if f"pt{fh3}h" in low or f"_p{fh3}" in low:
-                        chosen_url = base + fn
-                        break
-            if chosen_url:
+            picked = _pick_msc_precip_file(files, stamp_iso, stamp_old, fh3)
+            if picked:
+                chosen_url = base + picked
                 break
+            seen_precip_hints.extend(
+                fn for fn in files if any(w in fn.lower() for w in ("precip", "apcp", "rain", "qpf"))
+            )
         except Exception:
             continue
 
     if not chosen_url:
-        raise RuntimeError(f"Could not find MSC {model_path} precip GRIB2 for {stamp_iso} f{fh3}")
+        raise RuntimeError(
+            f"No MSC {model_path} precip GRIB2 for {stamp_iso} f{fh3}. "
+            f"Precip-like files found: {seen_precip_hints[:8]}"
+        )
 
     with tempfile.TemporaryDirectory() as tmp:
         r = requests.get(chosen_url, timeout=60)
         r.raise_for_status()
         p = Path(tmp) / Path(chosen_url).name
         p.write_bytes(r.content)
-        res = _read_grib_eccodes_single(p)
+        vals, lons, lats, units, start_step, end_step = _read_grib_eccodes_with_steps(p)
+        print(
+            f"    [MSC] {Path(chosen_url).name} | units={units!r} "
+            f"steps={start_step}-{end_step} max={float(np.nanmax(vals)):.3f}",
+            flush=True,
+        )
 
+    res = (vals, lons, lats, units, start_step, end_step)
     with _ENDPOINT_LOCK:
         _ENDPOINT_CACHE[key] = res
     return res
 
 
-def fetch_cmc_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
-    """CMC Global (GDPS 15 km) cumulative precipitation difference, Days 1-7."""
+def _fetch_msc_24h(model_path: str, res_dir: str, init_utc: datetime, lead_day: int, max_dist_deg: float) -> np.ndarray:
     f_start = 12 + (lead_day - 1) * 24
     f_end = f_start + 24
-    v1, lon, lat, units = _fetch_msc_endpoint("model_gdps", "15km", init_utc, f_start)
-    v2, _, _, _ = _fetch_msc_endpoint("model_gdps", "15km", init_utc, f_end)
-    scale = _scale_from_units(units, force_mm=True)
-    return regrid_to_conus(np.clip((v2 - v1) * scale, 0.0, None), lon, lat, max_dist_deg=0.35)
+
+    v2, lon, lat, units, s2, e2 = _fetch_msc_endpoint(model_path, res_dir, init_utc, f_end)
+    scale = _scale_from_units(units, force_mm=False)
+
+    # If MSC served a direct 24-hour accumulation file, use it directly
+    if (e2 - s2) == 24:
+        diff_in = np.clip(v2 * scale, 0.0, None)
+    else:
+        v1, _, _, _, _, _ = _fetch_msc_endpoint(model_path, res_dir, init_utc, f_start)
+        diff_in = np.clip((v2 - v1) * scale, 0.0, None)
+
+    return regrid_to_conus(diff_in, lon, lat, max_dist_deg=max_dist_deg)
+
+
+def fetch_cmc_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
+    """CMC Global (GDPS 15 km) 24-hr precipitation, Days 1-7."""
+    return _fetch_msc_24h("model_gdps", "15km", init_utc, lead_day, max_dist_deg=0.35)
 
 
 def fetch_cmc_reg_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
-    """CMC Regional (RDPS 10 km) cumulative precipitation difference, Days 1-3."""
+    """CMC Regional (RDPS 10 km) 24-hr precipitation, Days 1-3."""
     if lead_day > 3:
         raise ValueError("CMC reg (RDPS) runs to F84 (Days 1-3)")
-    f_start = 12 + (lead_day - 1) * 24
-    f_end = f_start + 24
-    v1, lon, lat, units = _fetch_msc_endpoint("model_rdps", "10km", init_utc, f_start)
-    v2, _, _, _ = _fetch_msc_endpoint("model_rdps", "10km", init_utc, f_end)
-    scale = _scale_from_units(units, force_mm=True)
-    return regrid_to_conus(np.clip((v2 - v1) * scale, 0.0, None), lon, lat, max_dist_deg=0.25)
+    return _fetch_msc_24h("model_rdps", "10km", init_utc, lead_day, max_dist_deg=0.25)
