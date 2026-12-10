@@ -7,12 +7,14 @@ import json
 from pathlib import Path
 import re
 import shutil
+import time
 import traceback
 from typing import Callable
 
 from herbie import config as herbie_config  # Ensures config.toml exists before threading
 
 from .fetchers import (
+    clear_endpoint_cache,
     fetch_aigfs_24h,
     fetch_cmc_24h,
     fetch_cmc_reg_24h,
@@ -168,8 +170,12 @@ def _ingest_single_model(
             save_data_png(grid_in, str(out_png))
             logs.append(f"  [OK]   {p_id}/{out_png.name} (init {init_utc:%Y%m%d %HZ})")
         except Exception as exc:
-            logs.append(f"  [WARN] {model_id} D{lead} ({p_id}) failed: {exc}")
-            traceback.print_exc(limit=1)
+            msg = str(exc)
+            if "Skipping real-time" in msg:
+                logs.append(f"  [SKIP] {model_id} D{lead} ({p_id}): real-time only")
+            else:
+                logs.append(f"  [WARN] {model_id} D{lead} ({p_id}) failed: {msg}")
+                traceback.print_exc(limit=1)
     return logs
 
 
@@ -182,21 +188,26 @@ def ingest_cycle(
 ) -> None:
     """Download forecasts for a single 00Z/12Z init cycle in parallel across models."""
     _ = herbie_config
-    print(f"\n=== Ingesting {len(MODEL_REGISTRY)} models for cycle {init_utc:%Y-%m-%d %HZ} (workers={workers}) ===")
-    if workers <= 1:
-        for cfg in MODEL_REGISTRY:
-            for line in _ingest_single_model(cfg, data_dir, init_utc, leads_override, force):
-                print(line, flush=True)
-        return
-
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        futs = {
-            pool.submit(_ingest_single_model, cfg, data_dir, init_utc, leads_override, force): cfg["id"]
-            for cfg in MODEL_REGISTRY
-        }
-        for fut in as_completed(futs):
-            for line in fut.result():
-                print(line, flush=True)
+    t0 = time.monotonic()
+    print(f"\n=== Ingesting {len(MODEL_REGISTRY)} models for cycle {init_utc:%Y-%m-%d %HZ} (workers={workers}) ===", flush=True)
+    try:
+        if workers <= 1:
+            for cfg in MODEL_REGISTRY:
+                for line in _ingest_single_model(cfg, data_dir, init_utc, leads_override, force):
+                    print(line, flush=True)
+        else:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                futs = {
+                    pool.submit(_ingest_single_model, cfg, data_dir, init_utc, leads_override, force): cfg["id"]
+                    for cfg in MODEL_REGISTRY
+                }
+                for fut in as_completed(futs):
+                    for line in fut.result():
+                        print(line, flush=True)
+    finally:
+        clear_endpoint_cache()
+        elapsed = time.monotonic() - t0
+        print(f"--- Finished cycle {init_utc:%Y-%m-%d %HZ} in {elapsed:.1f}s ---", flush=True)
 
 
 def _needs_upgrade(entry: dict) -> bool:
@@ -209,29 +220,41 @@ def _needs_upgrade(entry: dict) -> bool:
 
 
 def update_stage4_and_verify(data_dir: Path, now_utc: datetime, refresh_count: int = 4) -> None:
-    """Refresh Stage IV for recent valid periods and recompute CONUS-land verification scores."""
+    """Refresh recent Stage IV periods, fill missing Stage IV (<=10d old), and score CONUS land."""
     scores_path = data_dir / "scores.json"
     scores: dict = json.loads(scores_path.read_text()) if scores_path.exists() else {}
     conus_mask = get_conus_mask(data_dir)
     print(f"\n=== CONUS Land Mask active: {int(conus_mask.sum()):,} land cells / {conus_mask.size:,} total ===")
 
     recent_ends = determine_recent_valid_ends(now_utc, count=refresh_count)
-    print(f"=== Refreshing Stage IV for last {len(recent_ends)} valid periods ===")
+    latest_completed = recent_ends[0]
+    recent_refresh_ids = {period_id_from_dt(dt) for dt in recent_ends}
+    nomads_cutoff = now_utc - timedelta(days=10)
 
-    refreshed_ids: set[str] = set()
-    for valid_end in recent_ends:
-        p_id = period_id_from_dt(valid_end)
-        p_dir = data_dir / p_id
-        if not p_dir.exists():
+    # Pull Stage IV for the last `refresh_count` periods (late QC) + any missing completed period <=10d old
+    targets: list[datetime] = []
+    for p_dir in sorted(data_dir.iterdir(), reverse=True):
+        if not p_dir.is_dir():
             continue
-        obs_png = p_dir / "stage4.png"
+        dt = dt_from_period_id(p_dir.name)
+        if dt is None or dt > latest_completed or dt < nomads_cutoff:
+            continue
+        needs_stage4 = (p_dir.name in recent_refresh_ids) or not (p_dir / "stage4.png").exists()
+        if needs_stage4:
+            targets.append(dt)
+
+    print(f"=== Fetching/refreshing Stage IV for {len(targets)} completed period(s) ===")
+    refreshed_ids: set[str] = set()
+    for valid_end in targets:
+        p_id = period_id_from_dt(valid_end)
+        obs_png = data_dir / p_id / "stage4.png"
         try:
             obs_grid = fetch_stage4_24h(valid_end)
             save_data_png(obs_grid, str(obs_png))
             refreshed_ids.add(p_id)
-            print(f"  [OK]   {p_id}/stage4.png updated")
+            print(f"  [OK]   {p_id}/stage4.png updated", flush=True)
         except Exception as exc:
-            print(f"  [WARN] Stage IV {p_id} failed: {exc}")
+            print(f"  [WARN] Stage IV {p_id} failed: {exc}", flush=True)
 
     print("\n=== Computing CONUS-land verification scores ===")
     for p_dir in sorted(data_dir.iterdir()):
@@ -371,6 +394,18 @@ def main() -> None:
     parser.add_argument("--retain-days", type=int, default=30)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument(
+        "--backfill-days",
+        type=int,
+        default=0,
+        help="Number of past days of 00Z/12Z init cycles to backfill (e.g. 5 or 7)",
+    )
+    parser.add_argument(
+        "--max-minutes",
+        type=float,
+        default=0.0,
+        help="Soft ingestion time budget in minutes (0 = unlimited); stops cleanly before timeout",
+    )
+    parser.add_argument(
         "--init",
         type=str,
         default=None,
@@ -380,23 +415,45 @@ def main() -> None:
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
 
+    run_start = time.monotonic()
     args.data_dir.mkdir(parents=True, exist_ok=True)
     now_utc = utc_now_naive()
-    init_utc = (
+    latest_init = (
         datetime.strptime(args.init, "%Y%m%d%H")
         if args.init
         else determine_latest_init_cycle(now_utc)
     )
 
-    # First-run bootstrap: pull 1 recent verified Day-1 case so the UI has scores immediately
-    has_existing_stage4 = any(args.data_dir.glob("*/stage4.png"))
-    if not has_existing_stage4 and not args.skip_bootstrap:
-        latest_completed = determine_recent_valid_ends(now_utc, count=1)[0]
-        bootstrap_init = latest_completed - timedelta(hours=36)
-        print(f"Fresh archive detected — bootstrapping Day 1 for {period_id_from_dt(latest_completed)}")
-        ingest_cycle(args.data_dir, bootstrap_init, leads_override=[1], force=args.force, workers=args.workers)
+    if args.backfill_days > 0:
+        # Newest -> oldest 00Z/12Z cycles covering `backfill_days` days (+1 extra cycle so latest verified date gets full D1-D7)
+        total_steps = args.backfill_days * 2 + 1
+        cycles = [latest_init - timedelta(hours=12 * i) for i in range(total_steps)]
+        print(
+            f"=== Backfill mode: {len(cycles)} cycles from {cycles[0]:%Y-%m-%d %HZ} "
+            f"back to {cycles[-1]:%Y-%m-%d %HZ} (budget={args.max_minutes or 'unlimited'} min) ===",
+            flush=True,
+        )
+        for idx, cycle_dt in enumerate(cycles, start=1):
+            elapsed_min = (time.monotonic() - run_start) / 60.0
+            if args.max_minutes > 0 and idx > 1 and elapsed_min >= args.max_minutes:
+                print(
+                    f"\n=== Time budget reached ({elapsed_min:.1f} / {args.max_minutes:.0f} min) "
+                    f"after {idx - 1}/{len(cycles)} cycles. Re-run with the same backfill_days to resume! ===",
+                    flush=True,
+                )
+                break
+            ingest_cycle(args.data_dir, cycle_dt, force=args.force, workers=args.workers)
+    else:
+        # First-run bootstrap: pull 1 recent verified Day-1 case so the UI has scores immediately
+        has_existing_stage4 = any(args.data_dir.glob("*/stage4.png"))
+        if not has_existing_stage4 and not args.skip_bootstrap:
+            latest_completed = determine_recent_valid_ends(now_utc, count=1)[0]
+            bootstrap_init = latest_completed - timedelta(hours=36)
+            print(f"Fresh archive detected — bootstrapping Day 1 for {period_id_from_dt(latest_completed)}")
+            ingest_cycle(args.data_dir, bootstrap_init, leads_override=[1], force=args.force, workers=args.workers)
 
-    ingest_cycle(args.data_dir, init_utc, force=args.force, workers=args.workers)
+        ingest_cycle(args.data_dir, latest_init, force=args.force, workers=args.workers)
+
     update_stage4_and_verify(args.data_dir, now_utc, refresh_count=4)
     prune_old_periods(args.data_dir, now_utc, retain_days=args.retain_days)
     build_manifest(args.data_dir, now_utc)
