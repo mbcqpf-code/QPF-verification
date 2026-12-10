@@ -54,6 +54,7 @@ jobs:
       - name: Run ingestion, Stage IV verification & 30-day pruning
         run: |
           BACKFILL="${{ inputs.backfill_days || '0' }}"
+          MODELS="${{ inputs.models || '' }}"
           FORCE_FLAG=""
           if [ "${{ inputs.force }}" = "true" ]; then
             FORCE_FLAG="--force"
@@ -62,6 +63,7 @@ jobs:
             --data-dir site/data \
             --retain-days 30 \
             --backfill-days "$BACKFILL" \
+            --models "$MODELS" \
             --max-minutes 42 \
             $FORCE_FLAG
 
