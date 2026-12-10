@@ -249,9 +249,10 @@ def _fetch_herbie_24h_apcp(
     herbie_kwargs: dict,
     max_dist_deg: float = 0.4,
     prefer_cumulative: bool = True,
+    f_offset_h: int = 0,
 ) -> np.ndarray:
-    """Auto-detect cumulative (F_end - F_start), 24h bucket, or 6h/3h/1h APCP buckets."""
-    f_start = 12 + (lead_day - 1) * 24
+    """Auto-detect cumulative (F_end - F_start), 24h bucket, or 12h/6h/3h/1h APCP buckets."""
+    f_start = 12 + (lead_day - 1) * 24 + f_offset_h
     f_end = f_start + 24
 
     H_end = Herbie(init_utc, fxx=f_end, **herbie_kwargs)
@@ -269,9 +270,9 @@ def _fetch_herbie_24h_apcp(
         scale = _scale_from_units(units)
         return regrid_to_conus(np.clip((v2 - v1) * scale, 0.0, None), lon, lat, max_dist_deg=max_dist_deg)
 
-    # 2. Direct 24h bucket, else 6h / 3h / 1h buckets
+    # 2. Direct 24h bucket, else 12h / 6h / 3h / 1h buckets
     chosen_step = None
-    for step in (24, 6, 3, 1):
+    for step in (24, 12, 6, 3, 1):
         pat = f":APCP:surface:{f_end - step}-{f_end} hour acc"
         if any(pat in ln for ln in apcp_lines):
             chosen_step = step
@@ -294,11 +295,14 @@ def _fetch_herbie_24h_apcp(
 # NOAA Models via Herbie: NBM, GFS, AIGFS, GEFS mean, HRRR, RRFS, RRFS1-5, REFSbm
 # ---------------------------------------------------------------------------
 def fetch_nbm_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
+    """Pull operational 01Z (night / 12Z-12Z) and 13Z (day / 00Z-00Z) NBM CONUS core QPF."""
+    nbm_init = init_utc + timedelta(hours=1)
     return _fetch_herbie_24h_apcp(
-        "nbm", init_utc, lead_day,
+        "nbm", nbm_init, lead_day,
         {"model": "nbm", "product": "co"},
         max_dist_deg=0.1,
         prefer_cumulative=False,
+        f_offset_h=-1,
     )
 
 
