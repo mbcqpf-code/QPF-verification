@@ -1,0 +1,2076 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WPC QPF Verification &amp; Archive</title>
+
+  <!-- Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            ops: {
+              bg: '#0b1120',
+              panel: '#111827',
+              card: '#151e2e',
+              border: '#1f2937',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- TopoJSON Client ONLY (No d3-geo) -->
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.48); }
+    .swipe-handle { touch-action: none; user-select: none; }
+    canvas.qpf-canvas { image-rendering: auto; }
+  </style>
+</head>
+<body class="bg-[#0b1120] text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-sky-500/30">
+
+  <!-- ==================== TOP HEADER ==================== -->
+  <header class="sticky top-0 z-40 bg-[#0b1120]/95 backdrop-blur border-b border-slate-800/90">
+    <div class="max-w-[1720px] mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-3">
+      <!-- Brand & Live/Demo Status -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center text-white shadow-sm shrink-0">
+          <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/>
+            <path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/>
+          </svg>
+        </div>
+        <div class="flex items-center gap-2.5 min-w-0">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-100 truncate">WPC QPF Verification &amp; Archive</h1>
+          <span id="data-status-badge" title="Checking ./data/manifest.json..." class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+            LOADING...
+          </span>
+        </div>
+      </div>
+
+      <!-- Main View Tabs -->
+      <nav class="flex items-center bg-slate-900/90 p-1 rounded-lg border border-slate-800" role="tablist">
+        <button id="tab-btn-map" onclick="setView('map')" class="px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+          <span>Map Viewer</span>
+        </button>
+        <button id="tab-btn-grid" onclick="setView('grid')" class="px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          <span class="hidden sm:inline">4-Panel Compare</span>
+          <span class="sm:hidden">4-Panel</span>
+        </button>
+        <button id="tab-btn-scorecard" onclick="setView('scorecard')" class="px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span class="hidden sm:inline">Scorecard &amp; Trends</span>
+          <span class="sm:hidden">Scorecard</span>
+        </button>
+      </nav>
+
+      <!-- Right: Shortcuts Help Button -->
+      <div class="flex items-center gap-2">
+        <button onclick="toggleHelpModal(true)" title="Keyboard Shortcuts (?)" class="px-2.5 py-1.5 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs font-mono flex items-center gap-1.5 transition-colors">
+          <svg class="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.001"/><path d="M10 8h.001"/><path d="M14 8h.001"/><path d="M18 8h.001"/><path d="M8 12h.001"/><path d="M12 12h.001"/><path d="M16 12h.001"/><path d="M7 16h10"/></svg>
+          <span class="hidden md:inline">Shortcuts</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== CONTROL TOOLBAR ==================== -->
+    <div class="border-t border-slate-800/80 bg-[#111827]/90">
+      <div class="max-w-[1720px] mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+
+        <!-- Shift Filter -->
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Shift</span>
+          <div class="flex items-center bg-slate-900 p-0.5 rounded-lg border border-slate-800">
+            <button id="shift-all" onclick="setShiftFilter('ALL')" class="px-2 py-1 rounded-md text-xs font-mono font-medium transition-all">All</button>
+            <button id="shift-12z" onclick="setShiftFilter('12Z')" class="px-2 py-1 rounded-md text-xs font-mono font-medium transition-all">12Z–12Z <span class="hidden xl:inline text-[10px] opacity-70">(00Z)</span></button>
+            <button id="shift-00z" onclick="setShiftFilter('00Z')" class="px-2 py-1 rounded-md text-xs font-mono font-medium transition-all">00Z–00Z <span class="hidden xl:inline text-[10px] opacity-70">(12Z)</span></button>
+          </div>
+        </div>
+
+        <!-- Valid Period Selector -->
+        <div class="flex items-center gap-1">
+          <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mr-0.5">Valid</span>
+          <button onclick="stepPeriod(1)" title="Older Valid Period" class="p-1.5 rounded-md border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <select id="period-select" onchange="setPeriodKey(this.value)" class="text-xs font-mono font-medium rounded-md border border-slate-700/80 bg-slate-900 px-2.5 py-1.5 text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500/50 max-w-[230px] sm:max-w-[280px] truncate">
+          </select>
+          <button onclick="stepPeriod(-1)" title="Newer Valid Period" class="p-1.5 rounded-md border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+
+        <!-- Lead Time Pill Bar + dProg/dt Loop -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Lead</span>
+          <div id="lead-pills" class="flex items-center bg-slate-900 p-0.5 rounded-lg border border-slate-800"></div>
+          <button id="loop-btn" onclick="toggleLoop()" title="Animate dProg/dt (Day 7 → Day 1) [Space]" class="px-2.5 py-1 rounded-md text-xs font-medium border border-slate-700/80 bg-slate-900 hover:bg-sky-950/60 hover:border-sky-500/50 text-slate-200 flex items-center gap-1.5 transition-all">
+            <svg id="loop-icon-play" class="w-3 h-3 text-sky-400" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            <svg id="loop-icon-pause" class="w-3 h-3 text-amber-400 hidden" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+            <span class="font-mono text-[11px]">dProg/dt</span>
+          </button>
+        </div>
+
+        <!-- Threshold Pills -->
+        <div class="flex items-center gap-1.5 ml-auto">
+          <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Thresh</span>
+          <div id="thresh-pills" class="flex items-center bg-slate-900 p-0.5 rounded-lg border border-slate-800"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="flex-1 max-w-[1720px] w-full mx-auto px-3 sm:px-4 py-3 flex flex-col gap-3">
+
+    <!-- ==================== TAB 1: MAP VIEWER ==================== -->
+    <section id="view-map" class="flex flex-col lg:flex-row gap-3 flex-1">
+
+      <!-- Left Model Sidebar -->
+      <aside class="w-full lg:w-64 xl:w-72 shrink-0 bg-[#111827] border border-slate-800 rounded-xl flex flex-col overflow-hidden shadow-sm">
+        <div class="px-3 py-2.5 border-b border-slate-800 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Models</span>
+            <span id="sidebar-thresh-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">ETS @ 0.25"</span>
+          </div>
+          <button onclick="document.getElementById('model-list').classList.toggle('hidden')" class="lg:hidden text-xs text-sky-400 font-medium">Toggle</button>
+        </div>
+        <div id="model-list" class="p-2 space-y-3 overflow-y-auto max-h-[300px] lg:max-h-[calc(100vh-225px)]"></div>
+        <div class="mt-auto px-3 py-2 border-t border-slate-800 bg-slate-950/50 text-[10px] font-mono text-slate-400 flex items-center justify-between">
+          <span>←/→ Lead · ↑/↓ Model</span>
+          <span>Space: Loop</span>
+        </div>
+      </aside>
+
+      <!-- Main Visualization Stage -->
+      <div class="flex-1 min-w-0 flex flex-col gap-3">
+        <!-- Map Card -->
+        <div class="bg-[#111827] border border-slate-800 rounded-xl overflow-hidden shadow-sm flex flex-col">
+          <!-- Map Sub-Header -->
+          <div class="px-3.5 py-2.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span id="active-model-badge" class="px-2 py-0.5 rounded-md text-xs font-bold bg-sky-500/15 text-sky-400 border border-sky-500/30">WPC</span>
+              <div class="text-xs sm:text-sm font-medium text-slate-200 truncate" id="map-subtitle"></div>
+              <span id="pending-stage4-badge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
+                Pending Stage IV Verification
+              </span>
+            </div>
+
+            <!-- Display Mode Switcher -->
+            <div class="flex items-center bg-slate-900 p-0.5 rounded-lg border border-slate-800">
+              <button id="mode-swipe" onclick="setMapMode('swipe')" class="px-2.5 py-1 rounded-md text-xs font-medium transition-all">Swipe Compare</button>
+              <button id="mode-side" onclick="setMapMode('side')" class="px-2.5 py-1 rounded-md text-xs font-medium transition-all">Side-by-Side</button>
+              <button id="mode-diff" onclick="setMapMode('diff')" class="px-2.5 py-1 rounded-md text-xs font-medium transition-all">Bias / Diff</button>
+            </div>
+          </div>
+
+          <!-- Map Viewport -->
+          <div class="relative bg-[#0b1120] p-2 sm:p-3">
+            <!-- SWIPE & DIFF SINGLE CONTAINER -->
+            <div id="map-single-wrap" class="relative w-full aspect-[16/10] max-h-[540px] mx-auto rounded-lg overflow-hidden border border-slate-800 bg-[#070c17] select-none cursor-crosshair">
+              <canvas id="canvas-base" class="qpf-canvas absolute inset-0 w-full h-full"></canvas>
+              <canvas id="canvas-overlay" class="qpf-canvas absolute inset-0 w-full h-full"></canvas>
+              <canvas id="canvas-borders" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+              <!-- Missing Data Overlay -->
+              <div id="map-missing-overlay" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-[1px] flex items-center justify-center z-30 pointer-events-none">
+                <div class="px-4 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono text-slate-300" id="map-missing-text">
+                  Forecast grid unavailable for this period/lead
+                </div>
+              </div>
+
+              <!-- Floating Labels -->
+              <div id="label-left" class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-md bg-slate-950/80 backdrop-blur text-white text-xs font-mono font-semibold border border-white/10 pointer-events-none"></div>
+              <div id="label-right" class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-md bg-slate-950/80 backdrop-blur text-emerald-300 text-xs font-mono font-semibold border border-emerald-400/20 pointer-events-none">
+                Stage IV Observed
+              </div>
+
+              <!-- Swipe Slider Handle -->
+              <div id="swipe-divider" class="swipe-handle absolute top-0 bottom-0 w-0.5 bg-white/90 shadow-[0_0_8px_rgba(0,0,0,0.9)] cursor-ew-resize z-20" style="left: 50%;">
+                <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-slate-900 border-2 border-sky-400 shadow-lg flex items-center justify-center text-sky-400">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6" transform="translate(-3,0)"/><polyline points="9 18 15 12 9 6" transform="translate(3,0)"/></svg>
+                </div>
+              </div>
+            </div>
+
+            <!-- SIDE-BY-SIDE DUAL CONTAINER -->
+            <div id="map-side-wrap" class="hidden grid grid-cols-1 md:grid-cols-2 gap-2.5 max-w-[1280px] mx-auto">
+              <div id="side-left-box" class="relative w-full aspect-[16/10] rounded-lg overflow-hidden border border-slate-800 bg-[#070c17] cursor-crosshair">
+                <canvas id="canvas-side-model" class="qpf-canvas absolute inset-0 w-full h-full"></canvas>
+                <canvas id="canvas-side-borders-1" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+                <div id="side-label-model" class="absolute top-2 left-2 px-2 py-0.5 rounded bg-slate-950/80 text-white text-xs font-mono font-semibold border border-white/10 pointer-events-none">Model</div>
+              </div>
+              <div id="side-right-box" class="relative w-full aspect-[16/10] rounded-lg overflow-hidden border border-slate-800 bg-[#070c17] cursor-crosshair">
+                <canvas id="canvas-side-obs" class="qpf-canvas absolute inset-0 w-full h-full"></canvas>
+                <canvas id="canvas-side-borders-2" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+                <div class="absolute top-2 left-2 px-2 py-0.5 rounded bg-slate-950/80 text-emerald-300 text-xs font-mono font-semibold border border-emerald-400/20 pointer-events-none">Stage IV Observed</div>
+              </div>
+            </div>
+
+            <!-- Live Cursor Readout HUD & Dynamic Colorbar -->
+            <div class="mt-2.5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 px-0.5">
+              <div id="cursor-hud" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono bg-[#111827] border border-slate-800 rounded-lg px-3 py-1.5 min-h-[34px]">
+                <span class="text-slate-400">Hover map to inspect Lat/Lon, Forecast, Stage IV &amp; Diff</span>
+              </div>
+              <div class="flex flex-col gap-0.5 min-w-[280px] sm:min-w-[420px]">
+                <div id="colorbar-strip" class="h-3 rounded-sm overflow-hidden flex border border-slate-700"></div>
+                <div id="colorbar-labels" class="flex justify-between text-[9px] font-mono text-slate-400 px-0.5"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPI Strip + dProg/dt Lead Bar -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-3">
+          <div id="kpi-strip" class="xl:col-span-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></div>
+          <div class="xl:col-span-4 bg-[#111827] border border-slate-800 rounded-xl p-3 flex flex-col justify-between shadow-sm">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-semibold text-slate-200">dProg/dt Convergence (ETS)</span>
+              <span id="dprog-subtitle" class="text-[11px] font-mono text-slate-400">Day 7 → Day 1</span>
+            </div>
+            <div id="dprog-bars" class="grid grid-cols-7 gap-1.5 items-end h-16"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 4-PANEL MULTI-MODEL COMPARE ==================== -->
+    <section id="view-grid" class="hidden flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-[#111827] border border-slate-800 rounded-xl px-3.5 py-2.5">
+        <div class="flex items-center gap-2.5">
+          <span class="text-sm font-semibold text-slate-100">4-Panel Multi-Model Comparison</span>
+          <span class="text-xs font-mono text-slate-400" id="grid-subtitle"></span>
+        </div>
+        <div id="grid-cursor-hud" class="text-xs font-mono text-slate-400">
+          Hover any panel for synced crosshair &amp; corner readouts
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+        <!-- Pinned Stage IV Truth -->
+        <div class="bg-[#111827] border-2 border-emerald-500/40 rounded-xl overflow-hidden shadow-sm flex flex-col">
+          <div class="px-3 py-2 border-b border-slate-800 flex items-center justify-between bg-emerald-500/5">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <span class="text-xs font-bold uppercase tracking-wide text-emerald-400">Stage IV Observed (Truth)</span>
+            </div>
+            <span id="grid-obs-max" class="text-[11px] font-mono text-slate-400">Max: --</span>
+          </div>
+          <div class="relative w-full aspect-[16/10] bg-[#070c17] cursor-crosshair" data-grid-panel="obs">
+            <canvas id="grid-canvas-obs" class="qpf-canvas absolute inset-0 w-full h-full"></canvas>
+            <canvas id="grid-borders-obs" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+            <div id="grid-val-obs" class="hidden absolute bottom-2 right-2 px-2 py-0.5 rounded bg-slate-950/85 border border-emerald-500/30 text-emerald-300 text-[11px] font-mono font-semibold pointer-events-none"></div>
+          </div>
+        </div>
+
+        <!-- 4 Selectable Model Panels -->
+        <div id="grid-panel-0" class="bg-[#111827] border border-slate-800 rounded-xl overflow-hidden shadow-sm flex flex-col"></div>
+        <div id="grid-panel-1" class="bg-[#111827] border border-slate-800 rounded-xl overflow-hidden shadow-sm flex flex-col"></div>
+        <div id="grid-panel-2" class="bg-[#111827] border border-slate-800 rounded-xl overflow-hidden shadow-sm flex flex-col"></div>
+        <div id="grid-panel-3" class="bg-[#111827] border border-slate-800 rounded-xl overflow-hidden shadow-sm flex flex-col"></div>
+
+        <!-- Legend & Tips Card -->
+        <div class="bg-[#111827] border border-slate-800 rounded-xl p-4 flex flex-col justify-between shadow-sm">
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">NWS / WPC 24-hr QPF Scale (in)</h3>
+            <div id="grid-legend-list" class="grid grid-cols-3 gap-1.5 text-[11px] font-mono text-slate-300"></div>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-800 text-xs text-slate-400">
+            Select any model or lead per panel. Click <span class="font-mono text-sky-400">Inspect</span> to jump directly into Swipe Compare.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: SCORECARD & 30-DAY TRENDS ==================== -->
+    <section id="view-scorecard" class="hidden flex-col gap-4">
+      <!-- Top Row: Ranked Table + Canvas Scatter -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <div class="xl:col-span-7 bg-[#111827] border border-slate-800 rounded-xl overflow-hidden shadow-sm flex flex-col">
+          <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-100">Single-Period Ranked Scorecard</h2>
+              <p id="scorecard-subtitle" class="text-xs font-mono text-slate-400"></p>
+            </div>
+            <span class="text-[11px] text-slate-400">Click any row to inspect on map</span>
+          </div>
+          <div class="overflow-x-auto max-h-[420px]">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="sticky top-0 bg-slate-900 border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                <tr>
+                  <th class="py-2.5 px-3 font-semibold">#</th>
+                  <th class="py-2.5 px-3 font-semibold">Model</th>
+                  <th class="py-2.5 px-3 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('ets')">ETS <span id="sort-ets">▼</span></th>
+                  <th class="py-2.5 px-3 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('fbias')">FBIAS <span id="sort-fbias"></span></th>
+                  <th class="py-2.5 px-3 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('fss')">FSS <span id="sort-fss"></span></th>
+                  <th class="py-2.5 px-3 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('pod')">POD <span id="sort-pod"></span></th>
+                  <th class="py-2.5 px-3 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('far')">FAR <span id="sort-far"></span></th>
+                  <th class="py-2.5 px-3 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('mae')">MAE <span id="sort-mae"></span></th>
+                  <th class="py-2.5 px-3 font-semibold cursor-pointer hover:text-sky-400 select-none" onclick="setSort('bias')">Bias <span id="sort-bias"></span></th>
+                </tr>
+              </thead>
+              <tbody id="scorecard-tbody" class="divide-y divide-slate-800/70 font-mono"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Zero-Dependency Canvas Scatter Plot -->
+        <div class="xl:col-span-5 bg-[#111827] border border-slate-800 rounded-xl p-4 shadow-sm flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-100">ETS vs. Frequency Bias</h2>
+              <p class="text-xs text-slate-400">Ideal FBIAS = 1.00 (dashed line) · Hover dots for details</p>
+            </div>
+          </div>
+          <div class="relative flex-1 min-h-[340px]">
+            <canvas id="canvas-scatter" class="w-full h-full block"></canvas>
+            <div id="scatter-tooltip" class="hidden absolute pointer-events-none px-2.5 py-1.5 rounded-lg bg-slate-950/95 border border-slate-700 text-xs font-mono text-slate-100 shadow-lg z-10"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Row: 30-Day Rolling Trend Chart (Zero-Dependency Canvas) -->
+      <div class="bg-[#111827] border border-slate-800 rounded-xl p-4 shadow-sm flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-100">30-Day Rolling Archive Trend</h2>
+            <p id="trend-subtitle" class="text-xs text-slate-400">Toggle models and metric below to compare multi-day performance</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Metric</span>
+            <div class="flex items-center bg-slate-900 p-0.5 rounded-lg border border-slate-800">
+              <button id="trend-metric-ets" onclick="setTrendMetric('ets')" class="px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-all">ETS</button>
+              <button id="trend-metric-fss" onclick="setTrendMetric('fss')" class="px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-all">FSS</button>
+              <button id="trend-metric-bias" onclick="setTrendMetric('bias')" class="px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-all">Mean Bias</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="trend-model-chips" class="flex flex-wrap gap-1.5"></div>
+
+        <div class="relative h-[300px] w-full">
+          <canvas id="canvas-trend" class="w-full h-full block"></canvas>
+          <div id="trend-tooltip" class="hidden absolute pointer-events-none px-2.5 py-1.5 rounded-lg bg-slate-950/95 border border-slate-700 text-xs font-mono text-slate-100 shadow-lg z-10"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== KEYBOARD SHORTCUTS MODAL ==================== -->
+  <div id="help-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) toggleHelpModal(false)">
+    <div class="bg-[#111827] border border-slate-700 rounded-xl max-w-md w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-bold text-slate-100">Keyboard Shortcuts &amp; Data Info</h3>
+        <button onclick="toggleHelpModal(false)" class="text-slate-400 hover:text-slate-200 text-lg leading-none">&times;</button>
+      </div>
+      <div class="space-y-2 text-xs font-mono text-slate-300">
+        <div class="flex justify-between py-1 border-b border-slate-800"><span>Step Lead Time (D7 ↔ D1)</span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700">← / →</kbd></div>
+        <div class="flex justify-between py-1 border-b border-slate-800"><span>Previous / Next Model</span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700">↑ / ↓</kbd></div>
+        <div class="flex justify-between py-1 border-b border-slate-800"><span>Play / Pause dProg/dt Loop</span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700">Space</kbd></div>
+        <div class="flex justify-between py-1 border-b border-slate-800"><span>Close Modal</span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700">Esc</kbd></div>
+      </div>
+      <p class="mt-3 text-xs text-slate-400 leading-relaxed">
+        In Live Archive mode, this dashboard decodes 8-bit grayscale Data-PNG grids (<code class="text-sky-400">640×400</code>) directly from <code class="text-sky-400">./data/</code> for instant hover inspection and client-side Bias/Diff maps.
+      </p>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT APPLICATION ==================== -->
+  <script>
+    // =========================================================================
+    // 1. GRID, PROJECTION & COLOR SCALE CONSTANTS (MATCHES pipeline/grid.py)
+    // =========================================================================
+    const GRID_W = 640;
+    const GRID_H = 400;
+    const LON_MIN = -126.0, LON_MAX = -66.0;
+    const LAT_MIN = 23.0,   LAT_MAX = 50.0;
+
+    const LOG_MIN_IN = 0.01;
+    const LOG_MAX_IN = 15.0;
+    const LOG_RATIO = Math.log(LOG_MAX_IN / LOG_MIN_IN);
+
+    // Precomputed 256-entry lookup table for instant Data-PNG decoding
+    const BYTE_TO_IN = new Float32Array(256);
+    BYTE_TO_IN[0] = 0.0;
+    BYTE_TO_IN[255] = NaN;
+    for (let v = 1; v <= 254; v++) {
+      BYTE_TO_IN[v] = LOG_MIN_IN * Math.exp(((v - 1) / 253) * LOG_RATIO);
+    }
+
+    const THRESHOLDS = ['0.01', '0.10', '0.25', '0.50', '1.00', '2.00'];
+    const LEADS = [
+      { day: 1, label: 'Day 1', fhr: 'F12–36' },
+      { day: 2, label: 'Day 2', fhr: 'F36–60' },
+      { day: 3, label: 'Day 3', fhr: 'F60–84' },
+      { day: 4, label: 'Day 4', fhr: 'F84–108' },
+      { day: 5, label: 'Day 5', fhr: 'F108–132' },
+      { day: 6, label: 'Day 6', fhr: 'F132–156' },
+      { day: 7, label: 'Day 7', fhr: 'F156–180' },
+    ];
+
+    // Authentic NWS/WPC 24-hr QPF discrete color ramp
+    const WPC_SCALE = [
+      { val: 0.01,  hex: '#a6f28f', rgb: [166, 242, 143] },
+      { val: 0.10,  hex: '#3dba3d', rgb: [61, 186, 61] },
+      { val: 0.25,  hex: '#127a12', rgb: [18, 122, 18] },
+      { val: 0.50,  hex: '#5cb8ff', rgb: [92, 184, 255] },
+      { val: 0.75,  hex: '#1c75ff', rgb: [28, 117, 255] },
+      { val: 1.00,  hex: '#002db3', rgb: [0, 45, 179] },
+      { val: 1.50,  hex: '#fff033', rgb: [255, 240, 51] },
+      { val: 2.00,  hex: '#ff9500', rgb: [255, 149, 0] },
+      { val: 3.00,  hex: '#e61919', rgb: [230, 25, 25] },
+      { val: 4.00,  hex: '#990000', rgb: [153, 0, 0] },
+      { val: 5.00,  hex: '#e600e6', rgb: [230, 0, 230] },
+      { val: 7.00,  hex: '#8a2be2', rgb: [138, 43, 226] },
+      { val: 10.00, hex: '#e9d5ff', rgb: [233, 213, 255] },
+    ];
+
+    // Diverging Bias / Diff discrete ramp (Forecast - Stage IV, inches)
+    const DIFF_DRY_SCALE = [
+      { max: -3.00, rgb: [127, 29, 29] },
+      { max: -2.00, rgb: [185, 28, 28] },
+      { max: -1.00, rgb: [217, 70, 6] },
+      { max: -0.50, rgb: [234, 138, 28] },
+      { max: -0.25, rgb: [245, 185, 86] },
+      { max: -0.05, rgb: [214, 174, 124] },
+    ];
+    const DIFF_WET_SCALE = [
+      { min: 3.00, rgb: [109, 40, 217] },
+      { min: 2.00, rgb: [37, 99, 235] },
+      { min: 1.00, rgb: [2, 132, 199] },
+      { min: 0.50, rgb: [13, 148, 136] },
+      { min: 0.25, rgb: [45, 212, 191] },
+      { min: 0.05, rgb: [153, 246, 228] },
+    ];
+
+    // Full Default Model Registry (also used for styling/grouping in Live Mode)
+    const DEFAULT_MODELS = [
+      { id: 'wpc',       label: 'WPC',           group: 'Official',     max_lead: 7, color: '#38bdf8', skill: 0.94, bias: 1.01, smooth: 0.5 },
+      { id: 'ndfd',      label: 'NDFD',          group: 'Official',     max_lead: 3, color: '#0ea5e9', skill: 0.89, bias: 1.03, smooth: 0.4 },
+      { id: 'nbm',       label: 'NBM',           group: 'Official',     max_lead: 7, color: '#22c55e', skill: 0.92, bias: 1.02, smooth: 0.8 },
+      { id: 'gfs',       label: 'GFS',           group: 'Global',       max_lead: 7, color: '#ef4444', skill: 0.84, bias: 1.06, smooth: 0.3 },
+      { id: 'ifs',       label: 'IFS (ECMWF)',   group: 'Global',       max_lead: 7, color: '#f59e0b', skill: 0.90, bias: 1.00, smooth: 0.4 },
+      { id: 'cmc',       label: 'CMC',           group: 'Global',       max_lead: 7, color: '#f97316', skill: 0.82, bias: 1.05, smooth: 0.4 },
+      { id: 'gefs_mean', label: 'GEFS mean',     group: 'Global',       max_lead: 7, color: '#fb7185', skill: 0.88, bias: 1.08, smooth: 1.1 },
+      { id: 'ifs_mean',  label: 'IFS mean',      group: 'Global',       max_lead: 7, color: '#eab308', skill: 0.92, bias: 1.05, smooth: 1.1 },
+      { id: 'aigfs',     label: 'AIGFS',         group: 'AI Global',    max_lead: 7, color: '#ec4899', skill: 0.87, bias: 0.97, smooth: 0.5 },
+      { id: 'aifs',      label: 'AIFS',          group: 'AI Global',    max_lead: 7, color: '#a855f7', skill: 0.91, bias: 0.98, smooth: 0.5 },
+      { id: 'aifs_ens',  label: 'AIFS ens mean', group: 'AI Global',    max_lead: 7, color: '#c084fc', skill: 0.93, bias: 1.04, smooth: 1.1 },
+      { id: 'cmc_reg',   label: 'CMC reg',       group: 'CAM/Regional', max_lead: 3, color: '#fb923c', skill: 0.84, bias: 1.04, smooth: 0.2 },
+      { id: 'rrfs',      label: 'RRFS',          group: 'CAM/Regional', max_lead: 3, color: '#14b8a6', skill: 0.85, bias: 1.07, smooth: 0.0 },
+      { id: 'hrrr',      label: 'HRRR',          group: 'CAM/Regional', max_lead: 1, color: '#10b981', skill: 0.88, bias: 1.03, smooth: 0.0 },
+      { id: 'refsbm',    label: 'REFSbm (avrg)', group: 'CAM/Regional', max_lead: 2, color: '#06b6d4', skill: 0.90, bias: 1.02, smooth: 0.4 },
+      { id: 'rrfs1',     label: 'RRFS1',         group: 'CAM/Regional', max_lead: 2, color: '#64748b', skill: 0.78, bias: 1.09, smooth: 0.0 },
+      { id: 'rrfs2',     label: 'RRFS2',         group: 'CAM/Regional', max_lead: 2, color: '#64748b', skill: 0.77, bias: 0.96, smooth: 0.0 },
+      { id: 'rrfs3',     label: 'RRFS3',         group: 'CAM/Regional', max_lead: 2, color: '#64748b', skill: 0.79, bias: 1.05, smooth: 0.0 },
+      { id: 'rrfs4',     label: 'RRFS4',         group: 'CAM/Regional', max_lead: 2, color: '#64748b', skill: 0.76, bias: 1.11, smooth: 0.0 },
+      { id: 'rrfs5',     label: 'RRFS5',         group: 'CAM/Regional', max_lead: 2, color: '#64748b', skill: 0.78, bias: 0.94, smooth: 0.0 },
+    ];
+    const DEFAULT_MODEL_MAP = Object.fromEntries(DEFAULT_MODELS.map(m => [m.id, m]));
+    const GROUP_ORDER = ['Official', 'Global', 'AI Global', 'CAM/Regional'];
+
+    // =========================================================================
+    // 2. APPLICATION STATE & LRU GRID CACHE
+    // =========================================================================
+    const state = {
+      isLive: false,
+      generatedUtc: null,
+      models: [],          // Active model list (from manifest or DEFAULT_MODELS)
+      modelMap: {},
+      periods: [],         // Active periods array (newest first)
+      scores: {},          // scores[valid_key][model_id]["d1"] = { mae, bias, rmse, max_fcst, max_obs, thresholds: {...} }
+
+      view: 'map',         // 'map' | 'grid' | 'scorecard'
+      shiftFilter: 'ALL',  // 'ALL' | '12Z' | '00Z'
+      periodKey: null,
+      lead: 1,
+      thresh: '0.25',
+      modelId: 'wpc',
+      mapMode: 'swipe',    // 'swipe' | 'side' | 'diff'
+      swipePos: 0.5,
+      looping: false,
+      loopTimer: null,
+
+      // 4-panel slots: each has { modelId, lead }
+      gridSlots: [
+        { modelId: 'wpc', lead: 1 },
+        { modelId: 'nbm', lead: 1 },
+        { modelId: 'aifs', lead: 1 },
+        { modelId: 'ifs', lead: 1 },
+      ],
+
+      // Scorecard & Trends
+      sortKey: 'ets',
+      sortAsc: false,
+      trendMetric: 'ets',  // 'ets' | 'fss' | 'bias'
+      trendModels: ['wpc', 'nbm', 'aifs', 'ifs', 'gfs'],
+
+      hoverGrid: null,     // { gx, gy } in 640x400 space
+      renderSeq: 0,        // Async race guard
+    };
+
+    // LRU Cache (max 40 Float32Array(640*400) grids)
+    const gridCache = new Map();
+    const MAX_CACHE_GRIDS = 40;
+    function cacheGet(key) {
+      if (!gridCache.has(key)) return undefined;
+      const val = gridCache.get(key);
+      gridCache.delete(key);
+      gridCache.set(key, val);
+      return val;
+    }
+    function cacheSet(key, val) {
+      if (gridCache.has(key)) gridCache.delete(key);
+      gridCache.set(key, val);
+      if (gridCache.size > MAX_CACHE_GRIDS) {
+        const oldest = gridCache.keys().next().value;
+        gridCache.delete(oldest);
+      }
+    }
+
+    // Offscreen decoder canvas (640x400)
+    const decodeCanvas = document.createElement('canvas');
+    decodeCanvas.width = GRID_W;
+    decodeCanvas.height = GRID_H;
+    const decodeCtx = decodeCanvas.getContext('2d', { willReadFrequently: true });
+
+    // CONUS Geometry & Land Mask
+    let conusMask = null;          // Uint8Array(GRID_W * GRID_H)
+    let usGeoFeatures = null;
+    let borderBitmapCanvas = null; // 1280x800 crisp HiDPI border layer
+
+    // Interactive chart hit-test metadata
+    let scatterPointsMeta = [];
+    let trendSeriesMeta = null;
+
+    // =========================================================================
+    // 3. TOPOJSON CONUS MAP PROJECTION (NO d3-geo)
+    // =========================================================================
+    function projectLonLat(lon, lat, width, height) {
+      const x = ((lon - LON_MIN) / (LON_MAX - LON_MIN)) * width;
+      const y = ((LAT_MAX - lat) / (LAT_MAX - LAT_MIN)) * height;
+      return [x, y];
+    }
+
+    function traceGeoFeatures(ctx, features, width, height) {
+      ctx.beginPath();
+      const traceRing = (ring) => {
+        for (let i = 0; i < ring.length; i++) {
+          const [x, y] = projectLonLat(ring[i][0], ring[i][1], width, height);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      };
+      for (let f = 0; f < features.length; f++) {
+        const geom = features[f].geometry;
+        if (!geom) continue;
+        if (geom.type === 'Polygon') {
+          for (let r = 0; r < geom.coordinates.length; r++) traceRing(geom.coordinates[r]);
+        } else if (geom.type === 'MultiPolygon') {
+          for (let p = 0; p < geom.coordinates.length; p++) {
+            const poly = geom.coordinates[p];
+            for (let r = 0; r < poly.length; r++) traceRing(poly[r]);
+          }
+        }
+      }
+    }
+
+    async function initMapGeometry() {
+      conusMask = new Uint8Array(GRID_W * GRID_H);
+      for (let y = 20; y < GRID_H - 20; y++) {
+        for (let x = 25; x < GRID_W - 25; x++) conusMask[y * GRID_W + x] = 1;
+      }
+
+      try {
+        if (typeof topojson === 'undefined') throw new Error('topojson-client not loaded');
+        const resp = await fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json');
+        if (!resp.ok) throw new Error('us-atlas fetch failed');
+        const us = await resp.json();
+        const allStates = topojson.feature(us, us.objects.states).features;
+        const excludeIds = new Set(['02', '15', '60', '66', '69', '72', '78']);
+        usGeoFeatures = allStates.filter(f => !excludeIds.has(String(f.id).padStart(2, '0')));
+
+        // Rasterize CONUS mask onto 640x400 for clean mock rainfall clipping
+        const maskCanvas = document.createElement('canvas');
+        maskCanvas.width = GRID_W;
+        maskCanvas.height = GRID_H;
+        const mctx = maskCanvas.getContext('2d');
+        mctx.fillStyle = '#ffffff';
+        mctx.strokeStyle = '#ffffff';
+        mctx.lineWidth = 4;
+        traceGeoFeatures(mctx, usGeoFeatures, GRID_W, GRID_H);
+        mctx.fill();
+        mctx.stroke();
+        const imgData = mctx.getImageData(0, 0, GRID_W, GRID_H).data;
+        for (let i = 0; i < GRID_W * GRID_H; i++) {
+          conusMask[i] = imgData[i * 4 + 3] > 20 ? 1 : 0;
+        }
+      } catch (err) {
+        console.warn('Map border fallback:', err.message);
+      }
+
+      // Build crisp 1280x800 HiDPI state border bitmap
+      const W = 1280, H = 800;
+      const off = document.createElement('canvas');
+      off.width = W;
+      off.height = H;
+      const ctx = off.getContext('2d');
+      if (usGeoFeatures) {
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.52)';
+        ctx.lineWidth = 1.4;
+        traceGeoFeatures(ctx, usGeoFeatures, W, H);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.4)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(50, 40, W - 100, H - 80);
+      }
+      borderBitmapCanvas = off;
+    }
+
+    // =========================================================================
+    // 4. REAL DATA LOADER & 8-BIT DATA-PNG DECODER
+    // =========================================================================
+    async function loadManifestAndScores() {
+      try {
+        const [mResp, sResp] = await Promise.all([
+          fetch('./data/manifest.json', { cache: 'no-cache' }),
+          fetch('./data/scores.json', { cache: 'no-cache' }),
+        ]);
+        if (!mResp.ok) throw new Error('manifest 404');
+        const manifest = await mResp.json();
+        if (!manifest || !Array.isArray(manifest.periods) || manifest.periods.length === 0) {
+          throw new Error('empty manifest');
+        }
+        const scores = sResp.ok ? await sResp.json() : {};
+
+        state.isLive = true;
+        state.generatedUtc = manifest.generated_utc || null;
+
+        // Normalize model list from manifest, enriching with colors/groups from DEFAULT_MODEL_MAP
+        const palette = ['#38bdf8', '#22c55e', '#f59e0b', '#a855f7', '#ef4444', '#06b6d4', '#ec4899', '#10b981'];
+        state.models = (manifest.models || []).map((m, idx) => {
+          const def = DEFAULT_MODEL_MAP[m.id] || {};
+          return {
+            id: m.id,
+            label: m.label || def.label || m.id.toUpperCase(),
+            group: m.group || def.group || 'Other',
+            max_lead: m.max_lead || def.max_lead || 7,
+            color: m.color || def.color || palette[idx % palette.length],
+          };
+        });
+        if (state.models.length === 0) state.models = DEFAULT_MODELS.slice();
+        state.modelMap = Object.fromEntries(state.models.map(m => [m.id, m]));
+        state.periods = manifest.periods;
+        state.scores = scores;
+
+        // Pick default valid period (prefer latest verified period)
+        const firstVerified = state.periods.find(p => p.has_stage4);
+        state.periodKey = (firstVerified || state.periods[0]).valid_key;
+        state.modelId = state.models[0].id;
+        state.gridSlots = [0, 1, 2, 3].map(i => ({
+          modelId: state.models[i % state.models.length].id,
+          lead: 1,
+        }));
+        state.trendModels = state.models.slice(0, 6).map(m => m.id);
+
+        updateStatusBadge();
+      } catch (err) {
+        // Automatic seamless fallback to 30-day realistic mock data
+        initMockArchive();
+        updateStatusBadge();
+      }
+    }
+
+    function updateStatusBadge() {
+      const badge = document.getElementById('data-status-badge');
+      badge.classList.remove('hidden');
+      if (state.isLive) {
+        const ts = state.generatedUtc ? ` · ${state.generatedUtc.slice(5, 16).replace('T', ' ')}Z` : '';
+        badge.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0';
+        badge.title = `Live GitHub Pages archive loaded from ./data/manifest.json (Updated ${state.generatedUtc || 'recently'})`;
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>LIVE ARCHIVE${ts}`;
+      } else {
+        badge.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0 cursor-help';
+        badge.title = 'Showing 30-day synthetic synoptic demo data. Automatically switches to LIVE ARCHIVE once ./data/manifest.json is generated by the pipeline.';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>DEMO MODE · MOCK DATA`;
+      }
+    }
+
+    async function fetchAndDecodePng(url) {
+      const cached = cacheGet(url);
+      if (cached !== undefined) return cached;
+
+      try {
+        const resp = await fetch(url, { cache: 'no-cache' });
+        if (!resp.ok) {
+          cacheSet(url, null);
+          return null;
+        }
+        const blob = await resp.blob();
+        const bitmap = await createImageBitmap(blob);
+        decodeCtx.clearRect(0, 0, GRID_W, GRID_H);
+        decodeCtx.drawImage(bitmap, 0, 0, GRID_W, GRID_H);
+        bitmap.close();
+
+        const rgba = decodeCtx.getImageData(0, 0, GRID_W, GRID_H).data;
+        const out = new Float32Array(GRID_W * GRID_H);
+        for (let i = 0, p = 0; i < out.length; i++, p += 4) {
+          out[i] = BYTE_TO_IN[rgba[p]];
+        }
+        cacheSet(url, out);
+        return out;
+      } catch (err) {
+        cacheSet(url, null);
+        return null;
+      }
+    }
+
+    async function getGridData(validKey, modelIdOrStage4, leadDay = 1) {
+      if (state.isLive) {
+        const filename = modelIdOrStage4 === 'stage4' ? 'stage4.png' : `${modelIdOrStage4}_d${leadDay}.png`;
+        return await fetchAndDecodePng(`./data/${validKey}/${filename}`);
+      } else {
+        return getMockGrid(validKey, modelIdOrStage4, leadDay);
+      }
+    }
+
+    // =========================================================================
+    // 5. DETERMINISTIC 30-DAY MOCK ENGINE (FALLBACK WHEN NO ./data/manifest.json)
+    // =========================================================================
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function() {
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        let t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    function hashStr(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+
+    function initMockArchive() {
+      state.isLive = false;
+      state.models = DEFAULT_MODELS.slice();
+      state.modelMap = Object.fromEntries(state.models.map(m => [m.id, m]));
+      state.periods = [];
+      state.scores = {};
+
+      // Build 30 days × 2 shifts (60 periods, newest first, ending Dec 9, 2026)
+      const endDate = new Date(Date.UTC(2026, 11, 9));
+      for (let d = 0; d < 30; d++) {
+        const dt = new Date(endDate.getTime() - d * 86400000);
+        const ymd = dt.toISOString().slice(0, 10).replace(/-/g, '');
+        const iso = dt.toISOString().slice(0, 10);
+        for (const shift of ['12Z', '00Z']) {
+          const validKey = `${ymd}_${shift}`;
+          // Make the very latest period "Pending Stage IV" to demonstrate graceful handling
+          const hasStage4 = !(d === 0 && shift === '12Z');
+          const available = {};
+          state.models.forEach(m => {
+            available[m.id] = Array.from({ length: m.max_lead }, (_, i) => i + 1);
+          });
+          state.periods.push({
+            valid_key: validKey,
+            valid_date: iso,
+            shift,
+            has_stage4: hasStage4,
+            available,
+          });
+        }
+      }
+
+      // Precompute fast, realistic verification scores for all verified periods
+      for (const p of state.periods) {
+        if (!p.has_stage4) continue;
+        state.scores[p.valid_key] = {};
+        const dayRng = mulberry32(hashStr(p.valid_key + '_day'));
+        const eventDifficulty = 0.85 + dayRng() * 0.30; // synoptic predictability factor
+
+        for (const m of state.models) {
+          state.scores[p.valid_key][m.id] = {};
+          for (let lead = 1; lead <= m.max_lead; lead++) {
+            const rng = mulberry32(hashStr(`${p.valid_key}_${m.id}_d${lead}`));
+            const leadDecay = Math.pow(0.86, lead - 1);
+            const baseSkill = m.skill * leadDecay * eventDifficulty;
+            const mae = +(0.045 + (1 - baseSkill) * 0.22 + rng() * 0.03).toFixed(4);
+            const meanBias = +((m.bias - 1.0) * 0.35 + (rng() - 0.5) * 0.06).toFixed(4);
+            const maxObs = +(1.6 + dayRng() * 3.8).toFixed(2);
+            const maxFcst = +(maxObs * (m.bias + (rng() - 0.5) * 0.28)).toFixed(2);
+
+            const thresholds = {};
+            THRESHOLDS.forEach((tStr, tIdx) => {
+              const tPenalty = 1 - tIdx * 0.11;
+              const etsRaw = baseSkill * 0.68 * tPenalty + (rng() - 0.5) * 0.08;
+              const ets = Math.max(0.02, Math.min(0.82, etsRaw));
+              const fbias = Math.max(0.45, Math.min(1.75, m.bias + (rng() - 0.5) * (0.14 + tIdx * 0.05)));
+              const fss = Math.max(0.08, Math.min(0.95, ets + 0.18 + (rng() - 0.5) * 0.05));
+              const pod = Math.max(0.05, Math.min(0.95, ets + 0.14 + (fbias - 1) * 0.25));
+              const far = Math.max(0.05, Math.min(0.92, 1 - pod / Math.max(0.25, fbias)));
+              const obsPts = Math.max(0, Math.round(18000 * Math.pow(0.42, tIdx) * (0.6 + dayRng() * 0.8)));
+
+              thresholds[tStr] = {
+                ets: obsPts > 0 ? +ets.toFixed(4) : null,
+                fbias: obsPts > 0 ? +fbias.toFixed(4) : null,
+                fss: obsPts > 0 ? +fss.toFixed(4) : null,
+                pod: obsPts > 0 ? +pod.toFixed(4) : null,
+                far: obsPts > 0 ? +far.toFixed(4) : null,
+                obs_pts: obsPts,
+              };
+            });
+
+            state.scores[p.valid_key][m.id][`d${lead}`] = {
+              mae,
+              bias: meanBias,
+              rmse: +(mae * 1.65).toFixed(4),
+              max_fcst: maxFcst,
+              max_obs: maxObs,
+              thresholds,
+            };
+          }
+        }
+      }
+
+      // Start on the latest verified period so Swipe/Diff works immediately
+      state.periodKey = state.periods[1].valid_key;
+      state.modelId = 'wpc';
+      state.gridSlots = [
+        { modelId: 'wpc', lead: 1 },
+        { modelId: 'nbm', lead: 1 },
+        { modelId: 'aifs', lead: 1 },
+        { modelId: 'ifs', lead: 1 },
+      ];
+      state.trendModels = ['wpc', 'nbm', 'aifs', 'ifs', 'gfs'];
+    }
+
+    function getMockSynopticFeatures(validKey) {
+      const rng = mulberry32(hashStr(validKey + '_features_v3'));
+      const features = [];
+      const count = 2 + Math.floor(rng() * 3);
+      for (let i = 0; i < count; i++) {
+        features.push({
+          x: 45 + rng() * 230,   // in 320x200 space
+          y: 30 + rng() * 140,
+          sx: 22 + rng() * 44,
+          sy: 9 + rng() * 16,
+          angle: (rng() - 0.5) * 1.4,
+          amp: 0.8 + rng() * 3.4,
+        });
+      }
+      // Embedded convective cores
+      for (let i = 0; i < 4; i++) {
+        const b = features[i % features.length];
+        features.push({
+          x: b.x + (rng() - 0.5) * 28,
+          y: b.y + (rng() - 0.5) * 20,
+          sx: 6 + rng() * 9,
+          sy: 5 + rng() * 8,
+          angle: rng() * Math.PI,
+          amp: 0.6 + rng() * 2.0,
+        });
+      }
+      return features;
+    }
+
+    function rasterizeMockTo640x400(features) {
+      const W2 = 320, H2 = 200;
+      const low = new Float32Array(W2 * H2);
+      for (let f = 0; f < features.length; f++) {
+        const { x, y, sx, sy, angle, amp } = features[f];
+        const cosA = Math.cos(angle), sinA = Math.sin(angle);
+        const invSx2 = 1 / (2 * sx * sx), invSy2 = 1 / (2 * sy * sy);
+        const rad = Math.ceil(Math.max(sx, sy) * 3.0);
+        const x0 = Math.max(0, Math.floor(x - rad));
+        const x1 = Math.min(W2 - 1, Math.ceil(x + rad));
+        const y0 = Math.max(0, Math.floor(y - rad));
+        const y1 = Math.min(H2 - 1, Math.ceil(y + rad));
+
+        for (let gy = y0; gy <= y1; gy++) {
+          const dy = gy - y;
+          const row = gy * W2;
+          for (let gx = x0; gx <= x1; gx++) {
+            const dx = gx - x;
+            const rx = dx * cosA + dy * sinA;
+            const ry = -dx * sinA + dy * cosA;
+            const val = amp * Math.exp(-(rx * rx * invSx2 + ry * ry * invSy2));
+            if (val > 0.004) low[row + gx] += val;
+          }
+        }
+      }
+
+      // Upsample 2x to 640x400 & apply CONUS mask
+      const out = new Float32Array(GRID_W * GRID_H);
+      for (let y = 0; y < GRID_H; y++) {
+        const ly = y >> 1;
+        const rowOut = y * GRID_W;
+        const rowLow = ly * W2;
+        for (let x = 0; x < GRID_W; x++) {
+          const idx = rowOut + x;
+          if (conusMask && !conusMask[idx]) {
+            out[idx] = NaN;
+          } else {
+            out[idx] = low[rowLow + (x >> 1)];
+          }
+        }
+      }
+      return out;
+    }
+
+    function getMockGrid(validKey, modelIdOrStage4, leadDay) {
+      const cacheKey = `mock_${validKey}_${modelIdOrStage4}_d${leadDay}`;
+      const cached = cacheGet(cacheKey);
+      if (cached !== undefined) return cached;
+
+      const base = getMockSynopticFeatures(validKey);
+      let features = base;
+
+      if (modelIdOrStage4 !== 'stage4') {
+        const m = state.modelMap[modelIdOrStage4] || DEFAULT_MODELS[0];
+        const rng = mulberry32(hashStr(`${validKey}_${m.id}_shift`));
+        const leadFactor = 0.25 + (leadDay - 1) * 0.35;
+        const pen = (1.12 - (m.skill || 0.85)) * 2.2;
+        const shiftScale = leadFactor * pen * 7.5;
+        const gDx = (rng() - 0.5) * shiftScale * 2.0;
+        const gDy = (rng() - 0.5) * shiftScale * 1.4;
+
+        features = base.map((f, idx) => {
+          const fr = mulberry32(hashStr(`${validKey}_${m.id}_${leadDay}_${idx}`));
+          const spread = 1 + (m.smooth || 0.4) * 0.16 + (leadDay - 1) * 0.025;
+          const ampNoise = 1 + (fr() - 0.5) * (0.18 + leadDay * 0.04) * pen;
+          return {
+            x: f.x + gDx + (fr() - 0.5) * shiftScale,
+            y: f.y + gDy + (fr() - 0.5) * shiftScale * 0.8,
+            sx: f.sx * spread,
+            sy: f.sy * spread,
+            angle: f.angle + (fr() - 0.5) * 0.12 * leadFactor,
+            amp: Math.max(0.05, f.amp * (m.bias || 1.0) * ampNoise),
+          };
+        });
+      }
+
+      const grid = rasterizeMockTo640x400(features);
+      cacheSet(cacheKey, grid);
+      return grid;
+    }
+
+    // =========================================================================
+    // 6. CANVAS RENDERING (QPF & DIFF HEATMAPS + BORDERS + CROSSHAIR)
+    // =========================================================================
+    function qpfToRGB(val) {
+      if (val < 0.01) return null;
+      for (let i = WPC_SCALE.length - 1; i >= 0; i--) {
+        if (val >= WPC_SCALE[i].val) return WPC_SCALE[i].rgb;
+      }
+      return WPC_SCALE[0].rgb;
+    }
+
+    function diffToRGB(diff) {
+      if (diff <= -0.05) {
+        for (let i = 0; i < DIFF_DRY_SCALE.length; i++) {
+          if (diff <= DIFF_DRY_SCALE[i].max) return DIFF_DRY_SCALE[i].rgb;
+        }
+      } else if (diff >= 0.05) {
+        for (let i = 0; i < DIFF_WET_SCALE.length; i++) {
+          if (diff >= DIFF_WET_SCALE[i].min) return DIFF_WET_SCALE[i].rgb;
+        }
+      }
+      return null;
+    }
+
+    function renderGridToCanvas(canvas, grid, isDiff = false) {
+      if (!canvas) return;
+      if (canvas.width !== GRID_W || canvas.height !== GRID_H) {
+        canvas.width = GRID_W;
+        canvas.height = GRID_H;
+      }
+      const ctx = canvas.getContext('2d');
+      if (!grid) {
+        ctx.clearRect(0, 0, GRID_W, GRID_H);
+        return;
+      }
+      const img = ctx.createImageData(GRID_W, GRID_H);
+      const data = img.data;
+
+      for (let i = 0; i < grid.length; i++) {
+        const val = grid[i];
+        const p = i * 4;
+        if (!Number.isFinite(val)) {
+          data[p + 3] = 0;
+          continue;
+        }
+        const rgb = isDiff ? diffToRGB(val) : qpfToRGB(val);
+        if (rgb) {
+          data[p]     = rgb[0];
+          data[p + 1] = rgb[1];
+          data[p + 2] = rgb[2];
+          data[p + 3] = 238;
+        } else {
+          // Subtle dark land tint for dry valid domain
+          data[p]     = 17;
+          data[p + 1] = 27;
+          data[p + 2] = 46;
+          data[p + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+
+    function renderBordersAndCrosshair(canvas) {
+      if (!canvas || !borderBitmapCanvas) return;
+      const W = 1280, H = 800;
+      if (canvas.width !== W || canvas.height !== H) {
+        canvas.width = W;
+        canvas.height = H;
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, W, H);
+      ctx.drawImage(borderBitmapCanvas, 0, 0, W, H);
+
+      if (state.hoverGrid) {
+        const cx = (state.hoverGrid.gx / GRID_W) * W;
+        const cy = (state.hoverGrid.gy / GRID_H) * H;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(cx, 0); ctx.lineTo(cx, H);
+        ctx.moveTo(0, cy); ctx.lineTo(W, cy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // 7. HELPER ACCESSORS
+    // =========================================================================
+    function getFilteredPeriods() {
+      if (state.shiftFilter === 'ALL') return state.periods;
+      return state.periods.filter(p => p.shift === state.shiftFilter);
+    }
+
+    function getCurrentPeriod() {
+      return state.periods.find(p => p.valid_key === state.periodKey) || state.periods[0];
+    }
+
+    function getScoreObj(validKey, modelId, leadDay) {
+      return state.scores?.[validKey]?.[modelId]?.[`d${leadDay}`] || null;
+    }
+
+    function isModelLeadAvailable(period, modelId, leadDay) {
+      if (!period) return false;
+      const m = state.modelMap[modelId];
+      if (!m || leadDay > m.max_lead) return false;
+      if (period.available && period.available[modelId]) {
+        return period.available[modelId].includes(leadDay);
+      }
+      return true;
+    }
+
+    function fmtNum(val, digits = 3, suffix = '') {
+      return (val === null || val === undefined || Number.isNaN(val)) ? '—' : `${val.toFixed(digits)}${suffix}`;
+    }
+
+    // =========================================================================
+    // 8. UI RENDERING: TOP CONTROLS & SIDEBAR
+    // =========================================================================
+    function renderTopControls() {
+      // View tabs
+      ['map', 'grid', 'scorecard'].forEach(v => {
+        const btn = document.getElementById(`tab-btn-${v}`);
+        const sec = document.getElementById(`view-${v}`);
+        const active = state.view === v;
+        btn.className = `px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 ${
+          active ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30 shadow-sm' : 'text-slate-400 hover:text-slate-100 border border-transparent'
+        }`;
+        sec.classList.toggle('hidden', !active);
+        sec.classList.toggle('flex', active);
+      });
+
+      // Shift filter buttons
+      ['ALL', '12Z', '00Z'].forEach(sh => {
+        const btn = document.getElementById(`shift-${sh.toLowerCase()}`);
+        const active = state.shiftFilter === sh;
+        btn.className = `px-2 py-1 rounded-md text-xs font-mono font-medium transition-all ${
+          active ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-400 hover:text-slate-100'
+        }`;
+      });
+
+      // Valid Period Select
+      const filtered = getFilteredPeriods();
+      const sel = document.getElementById('period-select');
+      sel.innerHTML = filtered.map(p => {
+        const pendingTag = p.has_stage4 ? '' : ' [Pending Obs]';
+        const shiftLabel = p.shift === '12Z' ? '12Z–12Z' : '00Z–00Z';
+        return `<option value="${p.valid_key}" ${p.valid_key === state.periodKey ? 'selected' : ''}>${p.valid_date} · ${shiftLabel}${pendingTag}</option>`;
+      }).join('');
+
+      // Lead pills
+      const m = state.modelMap[state.modelId];
+      const period = getCurrentPeriod();
+      document.getElementById('lead-pills').innerHTML = LEADS.map(l => {
+        const active = state.lead === l.day;
+        const avail = state.view === 'map' ? isModelLeadAvailable(period, state.modelId, l.day) : true;
+        return `<button onclick="setLead(${l.day})" title="${l.label} (${l.fhr})" class="px-2 py-1 rounded-md text-xs font-mono font-medium transition-all ${
+          active
+            ? 'bg-sky-500 text-white shadow-sm'
+            : avail
+              ? 'text-slate-300 hover:text-white hover:bg-slate-800'
+              : 'text-slate-600 hover:text-slate-400'
+        }">D${l.day}</button>`;
+      }).join('');
+
+      // Threshold pills
+      document.getElementById('thresh-pills').innerHTML = THRESHOLDS.map(t => {
+        const active = state.thresh === t;
+        return `<button onclick="setThresh('${t}')" class="px-2 py-1 rounded-md text-xs font-mono font-medium transition-all ${
+          active ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-400 hover:text-slate-100'
+        }">${t}"</button>`;
+      }).join('');
+    }
+
+    function renderSidebar() {
+      document.getElementById('sidebar-thresh-badge').textContent = `ETS @ ${state.thresh}"`;
+      const period = getCurrentPeriod();
+      const container = document.getElementById('model-list');
+      const groups = [...new Set([...GROUP_ORDER, ...state.models.map(m => m.group)])];
+      let html = '';
+
+      groups.forEach(g => {
+        const groupModels = state.models.filter(m => m.group === g);
+        if (groupModels.length === 0) return;
+        html += `<div>
+          <div class="px-2 mb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">${g}</div>
+          <div class="space-y-0.5">`;
+
+        groupModels.forEach(m => {
+          const avail = isModelLeadAvailable(period, m.id, state.lead);
+          const active = state.modelId === m.id;
+          const sc = avail ? getScoreObj(period.valid_key, m.id, state.lead) : null;
+          const ets = sc?.thresholds?.[state.thresh]?.ets;
+
+          let badgeHtml = '';
+          if (!avail) {
+            badgeHtml = `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-500">D1${m.max_lead > 1 ? '–' + m.max_lead : ''}</span>`;
+          } else if (ets !== null && ets !== undefined) {
+            const cls = ets >= 0.45 ? 'bg-emerald-500/15 text-emerald-400' : ets >= 0.25 ? 'bg-sky-500/15 text-sky-400' : 'bg-amber-500/15 text-amber-400';
+            badgeHtml = `<span class="text-[11px] font-mono px-1.5 py-0.5 rounded font-medium ${cls}">${ets.toFixed(2)}</span>`;
+          } else {
+            badgeHtml = `<span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-800/80 text-slate-500">—</span>`;
+          }
+
+          html += `
+            <button ${avail ? `onclick="setModel('${m.id}')"` : 'disabled'}
+              class="w-full px-2.5 py-1.5 rounded-lg text-left flex items-center justify-between gap-2 text-xs transition-all ${
+                !avail
+                  ? 'opacity-40 cursor-not-allowed'
+                  : active
+                    ? 'bg-sky-500/15 text-sky-300 font-semibold ring-1 ring-sky-500/40'
+                    : 'hover:bg-slate-800/80 text-slate-300'
+              }">
+              <span class="truncate flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${m.color}"></span>
+                ${m.label}
+              </span>
+              <span class="shrink-0">${badgeHtml}</span>
+            </button>`;
+        });
+        html += `</div></div>`;
+      });
+      container.innerHTML = html;
+    }
+
+    function renderColorbar() {
+      const strip = document.getElementById('colorbar-strip');
+      const labels = document.getElementById('colorbar-labels');
+      if (state.mapMode === 'diff' && getCurrentPeriod()?.has_stage4) {
+        const dryColors = DIFF_DRY_SCALE.map(c => `rgb(${c.rgb.join(',')})`);
+        const wetColors = DIFF_WET_SCALE.slice().reverse().map(c => `rgb(${c.rgb.join(',')})`);
+        strip.innerHTML = [
+          ...dryColors.map(c => `<div class="flex-1" style="background:${c}"></div>`),
+          `<div class="flex-1 bg-slate-800"></div>`,
+          ...wetColors.map(c => `<div class="flex-1" style="background:${c}"></div>`),
+        ].join('');
+        labels.innerHTML = `<span>-3.0" Dry</span><span>-1.0"</span><span>-0.25"</span><span>0.0"</span><span>+0.25"</span><span>+1.0"</span><span>+3.0" Wet</span>`;
+      } else {
+        strip.innerHTML = WPC_SCALE.map(c => `<div class="flex-1" style="background:${c.hex}"></div>`).join('');
+        labels.innerHTML = ['0.01', '0.10', '0.25', '0.50', '1.0', '1.5', '2.0', '3.0', '5.0', '10+']
+          .map(l => `<span>${l}</span>`).join('');
+      }
+    }
+
+    // =========================================================================
+    // 9. TAB 1: MAP VIEWER RENDERING (ASYNC DATA-PNG SAFE)
+    // =========================================================================
+    let activeFcstGrid = null;
+    let activeObsGrid = null;
+
+    async function renderMapView() {
+      const seq = ++state.renderSeq;
+      const period = getCurrentPeriod();
+      const m = state.modelMap[state.modelId];
+      const leadObj = LEADS[state.lead - 1];
+      const hasObs = Boolean(period?.has_stage4);
+
+      document.getElementById('active-model-badge').textContent = m.label;
+      document.getElementById('map-subtitle').textContent =
+        `24-hr QPF (${period.shift === '12Z' ? '12Z–12Z' : '00Z–00Z'}) · ${leadObj.label} (${leadObj.fhr}) · Valid ${period.valid_date}`;
+
+      // Pending Stage IV handling
+      document.getElementById('pending-stage4-badge').classList.toggle('hidden', hasObs);
+      ['swipe', 'side', 'diff'].forEach(mode => {
+        const btn = document.getElementById(`mode-${mode}`);
+        const disabled = !hasObs && mode !== 'swipe';
+        const active = (hasObs ? state.mapMode : 'swipe') === mode;
+        btn.disabled = disabled;
+        btn.className = `px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
+          disabled
+            ? 'opacity-35 cursor-not-allowed text-slate-500'
+            : active
+              ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
+              : 'text-slate-400 hover:text-slate-100 border border-transparent'
+        }`;
+      });
+
+      const [fcst, obs] = await Promise.all([
+        getGridData(period.valid_key, state.modelId, state.lead),
+        hasObs ? getGridData(period.valid_key, 'stage4', 1) : Promise.resolve(null),
+      ]);
+      if (seq !== state.renderSeq) return; // superseded by newer interaction
+
+      activeFcstGrid = fcst;
+      activeObsGrid = obs;
+
+      const singleWrap = document.getElementById('map-single-wrap');
+      const sideWrap = document.getElementById('map-side-wrap');
+      const missingOverlay = document.getElementById('map-missing-overlay');
+
+      const effectiveMode = hasObs ? state.mapMode : 'forecast_only';
+
+      if (effectiveMode === 'side') {
+        singleWrap.classList.add('hidden');
+        sideWrap.classList.remove('hidden');
+        document.getElementById('side-label-model').textContent = `${m.label} · ${leadObj.label} (${leadObj.fhr})`;
+        renderGridToCanvas(document.getElementById('canvas-side-model'), fcst, false);
+        renderGridToCanvas(document.getElementById('canvas-side-obs'), obs, false);
+        renderBordersAndCrosshair(document.getElementById('canvas-side-borders-1'));
+        renderBordersAndCrosshair(document.getElementById('canvas-side-borders-2'));
+      } else {
+        singleWrap.classList.remove('hidden');
+        sideWrap.classList.add('hidden');
+        const baseCanvas = document.getElementById('canvas-base');
+        const overlayCanvas = document.getElementById('canvas-overlay');
+        const divider = document.getElementById('swipe-divider');
+        const lblLeft = document.getElementById('label-left');
+        const lblRight = document.getElementById('label-right');
+
+        missingOverlay.classList.toggle('hidden', Boolean(fcst));
+        if (!fcst) {
+          document.getElementById('map-missing-text').textContent = `${m.label} ${leadObj.label} grid not available for ${period.valid_key}`;
+        }
+
+        if (effectiveMode === 'forecast_only') {
+          renderGridToCanvas(baseCanvas, fcst, false);
+          overlayCanvas.classList.add('hidden');
+          divider.classList.add('hidden');
+          lblRight.classList.add('hidden');
+          lblLeft.textContent = `${m.label} · ${leadObj.label} (Forecast Only)`;
+        } else if (effectiveMode === 'swipe') {
+          renderGridToCanvas(baseCanvas, obs, false);
+          renderGridToCanvas(overlayCanvas, fcst, false);
+          overlayCanvas.classList.remove('hidden');
+          divider.classList.remove('hidden');
+          lblRight.classList.remove('hidden');
+          lblLeft.textContent = `${m.label} · ${leadObj.label}`;
+          updateSwipeClip();
+        } else {
+          const diff = (fcst && obs) ? new Float32Array(GRID_W * GRID_H) : null;
+          if (diff) {
+            for (let i = 0; i < diff.length; i++) {
+              diff[i] = (Number.isFinite(fcst[i]) && Number.isFinite(obs[i])) ? (fcst[i] - obs[i]) : NaN;
+            }
+          }
+          renderGridToCanvas(baseCanvas, diff, true);
+          overlayCanvas.classList.add('hidden');
+          divider.classList.add('hidden');
+          lblRight.classList.add('hidden');
+          lblLeft.textContent = `${m.label} − Stage IV (Bias / Diff)`;
+        }
+        renderBordersAndCrosshair(document.getElementById('canvas-borders'));
+      }
+
+      renderColorbar();
+      renderKpiAndDprog();
+      updateCursorHud();
+    }
+
+    function updateSwipeClip() {
+      const pct = (state.swipePos * 100).toFixed(2);
+      document.getElementById('canvas-overlay').style.clipPath = `inset(0 ${(100 - state.swipePos * 100).toFixed(2)}% 0 0)`;
+      document.getElementById('swipe-divider').style.left = `${pct}%`;
+    }
+
+    function renderKpiAndDprog() {
+      const period = getCurrentPeriod();
+      const sc = getScoreObj(period.valid_key, state.modelId, state.lead);
+      const t = sc?.thresholds?.[state.thresh];
+
+      const fbias = t?.fbias;
+      const biasCls = (fbias === null || fbias === undefined)
+        ? 'text-slate-400'
+        : Math.abs(fbias - 1) <= 0.15
+          ? 'text-emerald-400'
+          : Math.abs(fbias - 1) <= 0.30
+            ? 'text-amber-400'
+            : 'text-rose-400';
+
+      const kpis = [
+        { label: `ETS (${state.thresh}")`, val: fmtNum(t?.ets, 3), cls: 'text-sky-400' },
+        { label: 'Freq Bias', val: fmtNum(t?.fbias, 2), cls: biasCls },
+        { label: 'FSS (50km)', val: fmtNum(t?.fss, 3), cls: 'text-indigo-400' },
+        { label: 'MAE (in)', val: fmtNum(sc?.mae, 3), cls: 'text-slate-100' },
+        { label: 'Mean Bias', val: sc?.bias != null ? `${sc.bias >= 0 ? '+' : ''}${sc.bias.toFixed(3)}` : '—', cls: 'text-slate-100' },
+        { label: 'Max Fcst / Obs', val: sc ? `${fmtNum(sc.max_fcst, 2, '"')} / ${fmtNum(sc.max_obs, 2, '"')}` : '—', cls: 'text-slate-200 text-xs sm:text-sm' },
+      ];
+
+      document.getElementById('kpi-strip').innerHTML = kpis.map(k => `
+        <div class="bg-[#111827] border border-slate-800 rounded-xl p-2.5 shadow-sm flex flex-col justify-between">
+          <span class="text-[10px] font-medium uppercase tracking-wider text-slate-400">${k.label}</span>
+          <span class="mt-1 text-base font-mono font-bold ${k.cls}">${k.val}</span>
+        </div>`).join('');
+
+      // dProg/dt Lead-Time Convergence Bar (Day 7 -> Day 1)
+      const m = state.modelMap[state.modelId];
+      document.getElementById('dprog-subtitle').textContent = `${m.label} @ ${state.thresh}"`;
+      let barsHtml = '';
+      for (let d = 7; d >= 1; d--) {
+        const avail = isModelLeadAvailable(period, m.id, d);
+        const active = d === state.lead;
+        const ets = avail ? getScoreObj(period.valid_key, m.id, d)?.thresholds?.[state.thresh]?.ets : null;
+        const hPct = (ets !== null && ets !== undefined) ? Math.max(12, Math.min(100, Math.round(ets * 125))) : 10;
+        barsHtml += `
+          <button ${avail ? `onclick="setLead(${d})"` : 'disabled'} class="flex flex-col items-center justify-end h-full group ${avail ? 'cursor-pointer' : 'opacity-30 cursor-not-allowed'}">
+            <span class="text-[9px] font-mono mb-0.5 ${active ? 'text-sky-400 font-bold' : 'text-slate-400'}">${ets != null ? ets.toFixed(2) : '—'}</span>
+            <div class="w-full rounded-t-sm transition-all ${
+              active ? 'bg-sky-400' : avail ? 'bg-slate-700 group-hover:bg-sky-500/70' : 'bg-slate-800'
+            }" style="height:${hPct}%"></div>
+            <span class="text-[10px] font-mono mt-1 ${active ? 'text-sky-400 font-bold' : 'text-slate-500'}">D${d}</span>
+          </button>`;
+      }
+      document.getElementById('dprog-bars').innerHTML = barsHtml;
+    }
+
+    function updateCursorHud() {
+      const hud = document.getElementById('cursor-hud');
+      if (!state.hoverGrid) {
+        hud.innerHTML = `<span class="text-slate-400">Hover map to inspect Lat/Lon, Forecast, Stage IV &amp; Diff</span>`;
+        return;
+      }
+      const { gx, gy } = state.hoverGrid;
+      const idx = gy * GRID_W + gx;
+      const lon = (LON_MIN + (gx / GRID_W) * (LON_MAX - LON_MIN)).toFixed(2);
+      const lat = (LAT_MAX - (gy / GRID_H) * (LAT_MAX - LAT_MIN)).toFixed(2);
+
+      const fVal = activeFcstGrid ? activeFcstGrid[idx] : NaN;
+      const oVal = activeObsGrid ? activeObsGrid[idx] : NaN;
+      const mLabel = state.modelMap[state.modelId]?.label || state.modelId;
+
+      if (!Number.isFinite(fVal) && !Number.isFinite(oVal)) {
+        hud.innerHTML = `<span class="text-slate-400">${lat}°N, ${Math.abs(lon)}°W · Outside CONUS / No Data</span>`;
+        return;
+      }
+
+      const fStr = Number.isFinite(fVal) ? `${fVal.toFixed(2)}"` : '—';
+      const oStr = Number.isFinite(oVal) ? `${oVal.toFixed(2)}"` : '—';
+      let diffHtml = '';
+      if (Number.isFinite(fVal) && Number.isFinite(oVal)) {
+        const diff = fVal - oVal;
+        const sign = diff >= 0 ? '+' : '';
+        const cls = diff > 0.05 ? 'text-teal-400' : diff < -0.05 ? 'text-amber-400' : 'text-slate-400';
+        diffHtml = `<span>Diff: <strong class="${cls}">${sign}${diff.toFixed(2)}"</strong></span>`;
+      }
+
+      hud.innerHTML = `
+        <span class="text-slate-400">${lat}°N, ${Math.abs(lon)}°W</span>
+        <span>${mLabel}: <strong class="text-sky-400">${fStr}</strong></span>
+        <span>Stage IV: <strong class="text-emerald-400">${oStr}</strong></span>
+        ${diffHtml}`;
+    }
+
+    // =========================================================================
+    // 10. TAB 2: 4-PANEL MULTI-MODEL COMPARE
+    // =========================================================================
+    let gridObsData = null;
+    let gridSlotData = [null, null, null, null];
+
+    async function renderGridView() {
+      const seq = ++state.renderSeq;
+      const period = getCurrentPeriod();
+      document.getElementById('grid-subtitle').textContent =
+        `Valid ${period.valid_date} (${period.shift === '12Z' ? '12Z–12Z' : '00Z–00Z'})`;
+
+      // Load Stage IV + 4 slots concurrently
+      const [obs, ...slotGrids] = await Promise.all([
+        period.has_stage4 ? getGridData(period.valid_key, 'stage4', 1) : Promise.resolve(null),
+        ...state.gridSlots.map(s => getGridData(period.valid_key, s.modelId, s.lead)),
+      ]);
+      if (seq !== state.renderSeq) return;
+
+      gridObsData = obs;
+      gridSlotData = slotGrids;
+
+      // Render Stage IV
+      let obsMax = 0;
+      if (obs) for (let i = 0; i < obs.length; i++) if (obs[i] > obsMax) obsMax = obs[i];
+      document.getElementById('grid-obs-max').textContent = obs ? `Max: ${obsMax.toFixed(2)}"` : 'Pending Obs';
+      renderGridToCanvas(document.getElementById('grid-canvas-obs'), obs, false);
+      renderBordersAndCrosshair(document.getElementById('grid-borders-obs'));
+
+      // Render 4 model panels
+      state.gridSlots.forEach((slot, idx) => {
+        const m = state.modelMap[slot.modelId] || state.models[0];
+        if (slot.lead > m.max_lead) slot.lead = m.max_lead;
+        const sc = getScoreObj(period.valid_key, m.id, slot.lead);
+        const ets = sc?.thresholds?.[state.thresh]?.ets;
+        const fbias = sc?.thresholds?.[state.thresh]?.fbias;
+
+        const panel = document.getElementById(`grid-panel-${idx}`);
+        panel.innerHTML = `
+          <div class="px-3 py-2 border-b border-slate-800 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <select onchange="setGridSlot(${idx}, this.value, null)" class="text-xs font-bold bg-slate-900 border border-slate-700/80 rounded px-1.5 py-0.5 text-slate-100 focus:outline-none">
+                ${state.models.map(opt => `<option value="${opt.id}" ${opt.id === m.id ? 'selected' : ''}>${opt.label}</option>`).join('')}
+              </select>
+              <select onchange="setGridSlot(${idx}, null, parseInt(this.value))" class="text-xs font-mono bg-slate-900 border border-slate-700/80 rounded px-1.5 py-0.5 text-sky-300 focus:outline-none">
+                ${LEADS.filter(l => l.day <= m.max_lead).map(l => `<option value="${l.day}" ${l.day === slot.lead ? 'selected' : ''}>D${l.day}</option>`).join('')}
+              </select>
+            </div>
+            <div class="flex items-center gap-1.5 text-[11px] font-mono shrink-0">
+              <span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400">ETS ${ets != null ? ets.toFixed(2) : '—'}</span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">B ${fbias != null ? fbias.toFixed(2) : '—'}</span>
+              <button onclick="inspectModel('${m.id}', ${slot.lead})" class="text-sky-400 hover:underline ml-0.5">Inspect</button>
+            </div>
+          </div>
+          <div class="relative w-full aspect-[16/10] bg-[#070c17] cursor-crosshair" data-grid-panel="${idx}">
+            <canvas id="grid-canvas-${idx}" class="qpf-canvas absolute inset-0 w-full h-full"></canvas>
+            <canvas id="grid-borders-${idx}" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+            <div id="grid-val-${idx}" class="hidden absolute bottom-2 right-2 px-2 py-0.5 rounded bg-slate-950/85 border border-sky-500/30 text-sky-300 text-[11px] font-mono font-semibold pointer-events-none"></div>
+          </div>`;
+
+        renderGridToCanvas(document.getElementById(`grid-canvas-${idx}`), slotGrids[idx], false);
+        renderBordersAndCrosshair(document.getElementById(`grid-borders-${idx}`));
+      });
+
+      document.querySelectorAll('[data-grid-panel]').forEach(el => {
+        el.onmousemove = (e) => handleCanvasHover(e, el, true);
+        el.onmouseleave = () => { state.hoverGrid = null; refreshGridCrosshairs(); };
+      });
+
+      document.getElementById('grid-legend-list').innerHTML = WPC_SCALE.map(c => `
+        <div class="flex items-center gap-1.5">
+          <span class="w-3.5 h-3.5 rounded-sm border border-black/25 shrink-0" style="background:${c.hex}"></span>
+          <span>${c.val >= 10 ? '10+"' : c.val.toFixed(2) + '"'}</span>
+        </div>`).join('');
+    }
+
+    function refreshGridCrosshairs() {
+      renderBordersAndCrosshair(document.getElementById('grid-borders-obs'));
+      for (let i = 0; i < 4; i++) renderBordersAndCrosshair(document.getElementById(`grid-borders-${i}`));
+
+      const hud = document.getElementById('grid-cursor-hud');
+      const obsBadge = document.getElementById('grid-val-obs');
+      if (!state.hoverGrid) {
+        hud.textContent = 'Hover any panel for synced crosshair & corner readouts';
+        obsBadge.classList.add('hidden');
+        for (let i = 0; i < 4; i++) document.getElementById(`grid-val-${i}`)?.classList.add('hidden');
+        return;
+      }
+
+      const { gx, gy } = state.hoverGrid;
+      const idx = gy * GRID_W + gx;
+      const lon = (LON_MIN + (gx / GRID_W) * (LON_MAX - LON_MIN)).toFixed(2);
+      const lat = (LAT_MAX - (gy / GRID_H) * (LAT_MAX - LAT_MIN)).toFixed(2);
+      hud.textContent = `${lat}°N, ${Math.abs(lon)}°W`;
+
+      const oVal = gridObsData ? gridObsData[idx] : NaN;
+      obsBadge.textContent = Number.isFinite(oVal) ? `${oVal.toFixed(2)}"` : '—';
+      obsBadge.classList.remove('hidden');
+
+      for (let i = 0; i < 4; i++) {
+        const b = document.getElementById(`grid-val-${i}`);
+        if (!b) continue;
+        const v = gridSlotData[i] ? gridSlotData[i][idx] : NaN;
+        b.textContent = Number.isFinite(v) ? `${v.toFixed(2)}"` : '—';
+        b.classList.remove('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 11. TAB 3: SCORECARD & ZERO-DEPENDENCY CANVAS CHARTS
+    // =========================================================================
+    function renderScorecardView() {
+      const period = getCurrentPeriod();
+      const leadObj = LEADS[state.lead - 1];
+      document.getElementById('scorecard-subtitle').textContent =
+        `Valid ${period.valid_date} (${period.shift}) · ${leadObj.label} (${leadObj.fhr}) · Threshold ≥ ${state.thresh}"`;
+
+      const rows = [];
+      state.models.forEach(m => {
+        if (!isModelLeadAvailable(period, m.id, state.lead)) return;
+        const sc = getScoreObj(period.valid_key, m.id, state.lead);
+        const t = sc?.thresholds?.[state.thresh];
+        rows.push({
+          m,
+          ets: t?.ets ?? null,
+          fbias: t?.fbias ?? null,
+          fss: t?.fss ?? null,
+          pod: t?.pod ?? null,
+          far: t?.far ?? null,
+          mae: sc?.mae ?? null,
+          bias: sc?.bias ?? null,
+        });
+      });
+
+      rows.sort((a, b) => {
+        const av = a[state.sortKey], bv = b[state.sortKey];
+        if (av === null && bv === null) return 0;
+        if (av === null) return 1;
+        if (bv === null) return -1;
+        const dir = state.sortAsc ? 1 : -1;
+        if (state.sortKey === 'fbias') return (Math.abs(av - 1) - Math.abs(bv - 1)) * dir * -1;
+        return (av - bv) * dir;
+      });
+
+      ['ets', 'fbias', 'fss', 'pod', 'far', 'mae', 'bias'].forEach(k => {
+        const el = document.getElementById(`sort-${k}`);
+        if (el) el.textContent = state.sortKey === k ? (state.sortAsc ? '▲' : '▼') : '';
+      });
+
+      const maxEts = Math.max(0.01, ...rows.map(r => r.ets || 0));
+      const tbody = document.getElementById('scorecard-tbody');
+      if (!period.has_stage4 || rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-400">No verification scores available for this period/lead (Stage IV pending).</td></tr>`;
+      } else {
+        tbody.innerHTML = rows.map((r, i) => {
+          const barW = r.ets != null ? Math.max(4, Math.round((r.ets / maxEts) * 100)) : 0;
+          const bCls = r.fbias == null
+            ? 'text-slate-500'
+            : Math.abs(r.fbias - 1) <= 0.15
+              ? 'bg-emerald-500/15 text-emerald-400'
+              : Math.abs(r.fbias - 1) <= 0.30
+                ? 'bg-amber-500/15 text-amber-400'
+                : 'bg-rose-500/15 text-rose-400';
+
+          return `
+            <tr onclick="inspectModel('${r.m.id}', ${state.lead})" class="hover:bg-sky-500/10 cursor-pointer transition-colors">
+              <td class="py-2 px-3 text-slate-500">${i + 1}</td>
+              <td class="py-2 px-3 font-sans font-semibold text-slate-100 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:${r.m.color}"></span>
+                ${r.m.label}
+              </td>
+              <td class="py-2 px-3">
+                <div class="flex items-center gap-2">
+                  <span class="w-11 font-semibold text-sky-400">${fmtNum(r.ets, 3)}</span>
+                  <div class="w-14 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div class="h-full bg-sky-400 rounded-full" style="width:${barW}%"></div>
+                  </div>
+                </div>
+              </td>
+              <td class="py-2 px-3"><span class="px-1.5 py-0.5 rounded ${bCls}">${fmtNum(r.fbias, 2)}</span></td>
+              <td class="py-2 px-3 text-slate-300">${fmtNum(r.fss, 3)}</td>
+              <td class="py-2 px-3 text-slate-300">${fmtNum(r.pod, 3)}</td>
+              <td class="py-2 px-3 text-slate-300">${fmtNum(r.far, 3)}</td>
+              <td class="py-2 px-3 text-slate-300">${fmtNum(r.mae, 3)}</td>
+              <td class="py-2 px-3 text-slate-300">${r.bias != null ? (r.bias >= 0 ? '+' : '') + r.bias.toFixed(3) : '—'}</td>
+            </tr>`;
+        }).join('');
+      }
+
+      drawScatterCanvas(rows);
+      renderTrendControls();
+      drawTrendCanvas();
+    }
+
+    function setupHiDPICanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(100, Math.round(rect.width));
+      const h = Math.max(100, Math.round(rect.height));
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function drawScatterCanvas(rows) {
+      const canvas = document.getElementById('canvas-scatter');
+      const { ctx, w, h } = setupHiDPICanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+
+      const pad = { l: 46, r: 18, t: 16, b: 38 };
+      const pw = w - pad.l - pad.r;
+      const ph = h - pad.t - pad.b;
+
+      const xMin = 0.4, xMax = 1.6;
+      const yMin = 0.0, yMax = 0.85;
+      const sx = x => pad.l + ((Math.max(xMin, Math.min(xMax, x)) - xMin) / (xMax - xMin)) * pw;
+      const sy = y => pad.t + ph - ((Math.max(yMin, Math.min(yMax, y)) - yMin) / (yMax - yMin)) * ph;
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#94a3b8';
+
+      for (let x = 0.4; x <= 1.61; x += 0.2) {
+        const px = sx(x);
+        ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, pad.t + ph); ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.fillText(x.toFixed(1), px, h - 18);
+      }
+      for (let y = 0; y <= 0.81; y += 0.2) {
+        const py = sy(y);
+        ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke();
+        ctx.textAlign = 'right';
+        ctx.fillText(y.toFixed(1), pad.l - 8, py + 3);
+      }
+
+      // Axis labels
+      ctx.textAlign = 'center';
+      ctx.fillText('Frequency Bias (FBIAS)', pad.l + pw / 2, h - 4);
+      ctx.save();
+      ctx.translate(13, pad.t + ph / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText('ETS', 0, 0);
+      ctx.restore();
+
+      // Ideal Bias = 1.0 dashed line
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56,189,248,0.5)';
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(sx(1.0), pad.t); ctx.lineTo(sx(1.0), pad.t + ph); ctx.stroke();
+      ctx.restore();
+
+      // Plot dots & labels
+      scatterPointsMeta = [];
+      rows.forEach(r => {
+        if (r.ets === null || r.fbias === null) return;
+        const px = sx(r.fbias);
+        const py = sy(r.ets);
+        scatterPointsMeta.push({ px, py, r });
+
+        ctx.beginPath();
+        ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = r.m.color;
+        ctx.fill();
+        ctx.strokeStyle = '#0b1120';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '9.5px "Inter", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(r.m.label, px + 8, py + 3);
+      });
+    }
+
+    function renderTrendControls() {
+      ['ets', 'fss', 'bias'].forEach(m => {
+        const btn = document.getElementById(`trend-metric-${m}`);
+        const active = state.trendMetric === m;
+        btn.className = `px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-all ${
+          active ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-400 hover:text-slate-100'
+        }`;
+      });
+
+      document.getElementById('trend-model-chips').innerHTML = state.models
+        .filter(m => m.max_lead >= state.lead)
+        .map(m => {
+          const active = state.trendModels.includes(m.id);
+          return `
+            <button onclick="toggleTrendModel('${m.id}')" class="px-2 py-1 rounded-md text-[11px] font-medium border transition-all flex items-center gap-1.5 ${
+              active ? 'border-slate-600 bg-slate-800 text-slate-100' : 'border-transparent opacity-45 hover:opacity-80 text-slate-400'
+            }">
+              <span class="w-2 h-2 rounded-full" style="background:${m.color}"></span>
+              ${m.label}
+            </button>`;
+        }).join('');
+    }
+
+    function drawTrendCanvas() {
+      const canvas = document.getElementById('canvas-trend');
+      const { ctx, w, h } = setupHiDPICanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+
+      // Chronological verified periods matching shift filter
+      const periods = getFilteredPeriods().filter(p => p.has_stage4).slice().reverse();
+      if (periods.length === 0) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '12px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('No verified periods available for trend chart', w / 2, h / 2);
+        trendSeriesMeta = null;
+        return;
+      }
+
+      const pad = { l: 48, r: 16, t: 16, b: 36 };
+      const pw = w - pad.l - pad.r;
+      const ph = h - pad.t - pad.b;
+
+      const isBias = state.trendMetric === 'bias';
+      const yMin = isBias ? -0.25 : 0.0;
+      const yMax = isBias ? 0.25 : 0.90;
+      const sx = i => pad.l + (periods.length > 1 ? (i / (periods.length - 1)) * pw : pw / 2);
+      const sy = v => pad.t + ph - ((Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin)) * ph;
+
+      // Grid & Y labels
+      ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#94a3b8';
+
+      const ySteps = isBias ? [-0.2, -0.1, 0, 0.1, 0.2] : [0, 0.2, 0.4, 0.6, 0.8];
+      ySteps.forEach(yv => {
+        const py = sy(yv);
+        ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke();
+        ctx.textAlign = 'right';
+        ctx.fillText(yv.toFixed(isBias ? 2 : 1), pad.l - 8, py + 3);
+      });
+
+      if (isBias) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56,189,248,0.45)';
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(pad.l, sy(0)); ctx.lineTo(pad.l + pw, sy(0)); ctx.stroke();
+        ctx.restore();
+      }
+
+      // X labels (up to 8 evenly spaced dates)
+      const step = Math.max(1, Math.ceil(periods.length / 8));
+      ctx.textAlign = 'center';
+      for (let i = 0; i < periods.length; i += step) {
+        ctx.fillText(periods[i].valid_date.slice(5), sx(i), h - 14);
+      }
+
+      // Plot each selected model
+      const activeIds = state.trendModels.filter(id => state.modelMap[id]);
+      const series = activeIds.map(id => {
+        const m = state.modelMap[id];
+        const vals = periods.map(p => {
+          const sc = getScoreObj(p.valid_key, id, state.lead);
+          if (!sc) return null;
+          if (state.trendMetric === 'bias') return sc.bias;
+          return sc.thresholds?.[state.thresh]?.[state.trendMetric] ?? null;
+        });
+        return { m, vals };
+      });
+
+      series.forEach(({ m, vals }) => {
+        ctx.strokeStyle = m.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        let started = false;
+        vals.forEach((v, i) => {
+          if (v === null || v === undefined) { started = false; return; }
+          const px = sx(i), py = sy(v);
+          if (!started) { ctx.moveTo(px, py); started = true; }
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+
+        // Small dots
+        ctx.fillStyle = m.color;
+        vals.forEach((v, i) => {
+          if (v === null || v === undefined) return;
+          ctx.beginPath();
+          ctx.arc(sx(i), sy(v), 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      });
+
+      trendSeriesMeta = { periods, series, sx, pad, pw, ph };
+    }
+
+    // =========================================================================
+    // 12. STATE MUTATORS & EVENT HANDLERS
+    // =========================================================================
+    function renderAll() {
+      renderTopControls();
+      if (state.view === 'map') {
+        renderSidebar();
+        renderMapView();
+      } else if (state.view === 'grid') {
+        renderGridView();
+      } else {
+        renderScorecardView();
+      }
+    }
+
+    function setView(v) { state.view = v; renderAll(); }
+    function setThresh(t) { state.thresh = t; renderAll(); }
+    function setModel(id) { state.modelId = id; renderAll(); }
+    function setMapMode(mode) { state.mapMode = mode; renderMapView(); }
+    function setTrendMetric(m) { state.trendMetric = m; renderTrendControls(); drawTrendCanvas(); }
+    function toggleHelpModal(show) { document.getElementById('help-modal').classList.toggle('hidden', !show); }
+
+    function setShiftFilter(sh) {
+      state.shiftFilter = sh;
+      const filtered = getFilteredPeriods();
+      if (filtered.length > 0 && !filtered.some(p => p.valid_key === state.periodKey)) {
+        state.periodKey = filtered[0].valid_key;
+      }
+      renderAll();
+    }
+
+    function setPeriodKey(key) { state.periodKey = key; renderAll(); }
+
+    function stepPeriod(delta) {
+      const filtered = getFilteredPeriods();
+      const idx = filtered.findIndex(p => p.valid_key === state.periodKey);
+      const next = Math.max(0, Math.min(filtered.length - 1, idx + delta));
+      if (filtered[next]) {
+        state.periodKey = filtered[next].valid_key;
+        renderAll();
+      }
+    }
+
+    function setLead(day) {
+      state.lead = Math.max(1, Math.min(7, day));
+      const period = getCurrentPeriod();
+      if (!isModelLeadAvailable(period, state.modelId, state.lead)) {
+        const fallback = state.models.find(m => isModelLeadAvailable(period, m.id, state.lead));
+        if (fallback) state.modelId = fallback.id;
+      }
+      renderAll();
+    }
+
+    function setGridSlot(idx, modelId, lead) {
+      if (modelId) state.gridSlots[idx].modelId = modelId;
+      if (lead) state.gridSlots[idx].lead = lead;
+      renderGridView();
+    }
+
+    function inspectModel(id, lead) {
+      state.modelId = id;
+      if (lead) state.lead = lead;
+      state.view = 'map';
+      renderAll();
+    }
+
+    function setSort(key) {
+      if (state.sortKey === key) state.sortAsc = !state.sortAsc;
+      else { state.sortKey = key; state.sortAsc = (key === 'mae' || key === 'far'); }
+      renderScorecardView();
+    }
+
+    function toggleTrendModel(id) {
+      if (state.trendModels.includes(id)) {
+        if (state.trendModels.length > 1) state.trendModels = state.trendModels.filter(x => x !== id);
+      } else {
+        state.trendModels.push(id);
+      }
+      renderTrendControls();
+      drawTrendCanvas();
+    }
+
+    function toggleLoop() {
+      state.looping = !state.looping;
+      document.getElementById('loop-icon-play').classList.toggle('hidden', state.looping);
+      document.getElementById('loop-icon-pause').classList.toggle('hidden', !state.looping);
+      if (state.looping) {
+        const maxL = state.modelMap[state.modelId]?.max_lead || 7;
+        if (state.lead === 1) setLead(maxL);
+        state.loopTimer = setInterval(() => {
+          const mMax = state.modelMap[state.modelId]?.max_lead || 7;
+          setLead(state.lead <= 1 ? mMax : state.lead - 1);
+        }, 750);
+      } else {
+        clearInterval(state.loopTimer);
+      }
+    }
+
+    function handleCanvasHover(e, container, isGrid = false) {
+      const rect = container.getBoundingClientRect();
+      const nx = Math.max(0, Math.min(0.999, (e.clientX - rect.left) / rect.width));
+      const ny = Math.max(0, Math.min(0.999, (e.clientY - rect.top) / rect.height));
+      state.hoverGrid = { gx: Math.floor(nx * GRID_W), gy: Math.floor(ny * GRID_H) };
+
+      if (isGrid) {
+        refreshGridCrosshairs();
+      } else {
+        if (state.mapMode === 'side' && getCurrentPeriod()?.has_stage4) {
+          renderBordersAndCrosshair(document.getElementById('canvas-side-borders-1'));
+          renderBordersAndCrosshair(document.getElementById('canvas-side-borders-2'));
+        } else {
+          renderBordersAndCrosshair(document.getElementById('canvas-borders'));
+        }
+        updateCursorHud();
+      }
+    }
+
+    function initInteractions() {
+      const singleWrap = document.getElementById('map-single-wrap');
+      const divider = document.getElementById('swipe-divider');
+      let dragging = false;
+
+      divider.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        divider.setPointerCapture(e.pointerId);
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const rect = singleWrap.getBoundingClientRect();
+        state.swipePos = Math.max(0.02, Math.min(0.98, (e.clientX - rect.left) / rect.width));
+        updateSwipeClip();
+      });
+      window.addEventListener('pointerup', () => { dragging = false; });
+
+      singleWrap.addEventListener('mousemove', (e) => {
+        if (!dragging) handleCanvasHover(e, singleWrap, false);
+      });
+      singleWrap.addEventListener('mouseleave', () => {
+        state.hoverGrid = null;
+        renderBordersAndCrosshair(document.getElementById('canvas-borders'));
+        updateCursorHud();
+      });
+
+      ['side-left-box', 'side-right-box'].forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener('mousemove', (e) => handleCanvasHover(e, el, false));
+        el.addEventListener('mouseleave', () => {
+          state.hoverGrid = null;
+          renderBordersAndCrosshair(document.getElementById('canvas-side-borders-1'));
+          renderBordersAndCrosshair(document.getElementById('canvas-side-borders-2'));
+          updateCursorHud();
+        });
+      });
+
+      // Scatter hover tooltip
+      const scatterCanvas = document.getElementById('canvas-scatter');
+      const scatterTip = document.getElementById('scatter-tooltip');
+      scatterCanvas.addEventListener('mousemove', (e) => {
+        const rect = scatterCanvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+        let best = null, bestD = 16;
+        for (const pt of scatterPointsMeta) {
+          const d = Math.hypot(pt.px - mx, pt.py - my);
+          if (d < bestD) { bestD = d; best = pt; }
+        }
+        if (best) {
+          scatterTip.innerHTML = `<div class="font-bold text-sky-300">${best.r.m.label}</div><div>ETS: ${fmtNum(best.r.ets, 3)} · FBIAS: ${fmtNum(best.r.fbias, 2)}</div><div>FSS: ${fmtNum(best.r.fss, 3)} · MAE: ${fmtNum(best.r.mae, 3)}"</div>`;
+          scatterTip.style.left = `${Math.min(rect.width - 170, best.px + 12)}px`;
+          scatterTip.style.top = `${Math.max(8, best.py - 28)}px`;
+          scatterTip.classList.remove('hidden');
+        } else {
+          scatterTip.classList.add('hidden');
+        }
+      });
+      scatterCanvas.addEventListener('mouseleave', () => scatterTip.classList.add('hidden'));
+
+      // Trend hover tooltip
+      const trendCanvas = document.getElementById('canvas-trend');
+      const trendTip = document.getElementById('trend-tooltip');
+      trendCanvas.addEventListener('mousemove', (e) => {
+        if (!trendSeriesMeta) return;
+        const rect = trendCanvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const { periods, series, sx } = trendSeriesMeta;
+        let bestIdx = 0, bestDist = Infinity;
+        for (let i = 0; i < periods.length; i++) {
+          const d = Math.abs(sx(i) - mx);
+          if (d < bestDist) { bestDist = d; bestIdx = i; }
+        }
+        const p = periods[bestIdx];
+        const lines = series.map(({ m, vals }) => {
+          const v = vals[bestIdx];
+          return `<div class="flex items-center justify-between gap-3"><span style="color:${m.color}">${m.label}</span><span>${fmtNum(v, 3)}</span></div>`;
+        }).join('');
+        trendTip.innerHTML = `<div class="text-slate-400 border-b border-slate-800 pb-1 mb-1">${p.valid_date} (${p.shift})</div>${lines}`;
+        trendTip.style.left = `${Math.min(rect.width - 175, Math.max(8, sx(bestIdx) + 12))}px`;
+        trendTip.style.top = `12px`;
+        trendTip.classList.remove('hidden');
+      });
+      trendCanvas.addEventListener('mouseleave', () => trendTip.classList.add('hidden'));
+
+      // Keyboard shortcuts
+      window.addEventListener('keydown', (e) => {
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+        if (e.key === 'Escape') { toggleHelpModal(false); return; }
+        if (e.key === '?') { toggleHelpModal(true); return; }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          setLead(state.lead < 7 ? state.lead + 1 : 1);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          setLead(state.lead > 1 ? state.lead - 1 : 7);
+        } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          const period = getCurrentPeriod();
+          const avail = state.models.filter(m => isModelLeadAvailable(period, m.id, state.lead));
+          if (avail.length === 0) return;
+          const idx = avail.findIndex(m => m.id === state.modelId);
+          const next = e.key === 'ArrowDown' ? (idx + 1) % avail.length : (idx - 1 + avail.length) % avail.length;
+          setModel(avail[next].id);
+        } else if (e.code === 'Space') {
+          e.preventDefault();
+          toggleLoop();
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        if (state.view === 'scorecard') renderScorecardView();
+      });
+    }
+
+    // =========================================================================
+    // 13. BOOTSTRAP
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', async () => {
+      initInteractions();
+      await Promise.all([initMapGeometry(), loadManifestAndScores()]);
+      renderAll();
+    });
+  </script>
+</body>
+</html>
