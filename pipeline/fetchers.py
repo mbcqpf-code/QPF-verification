@@ -1,6 +1,11 @@
-from datetime import datetime, timedelta
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import re
 import tempfile
+import threading
+import eccodes
 import numpy as np
 import requests
 import xarray as xr
@@ -10,6 +15,22 @@ from .grid import regrid_to_conus
 
 MM_TO_IN = 1.0 / 25.4
 M_TO_IN = 39.3700787
+
+_ENDPOINT_CACHE: dict[tuple, tuple[np.ndarray, np.ndarray, np.ndarray, str]] = {}
+_ENDPOINT_LOCK = threading.Lock()
+
+_NDFD_LOCK = threading.Lock()
+_NDFD_MESSAGES: dict[datetime, tuple[np.ndarray, np.ndarray, np.ndarray]] | None = None
+_NDFD_FETCH_TRIED = False
+
+
+def _scale_from_units(units: str, force_mm: bool = False) -> float:
+    u = units.lower().strip()
+    if force_mm or "kg" in u or "mm" in u:
+        return MM_TO_IN
+    if u in ("m", "m of water equivalent", "meter", "meters"):
+        return M_TO_IN
+    return MM_TO_IN
 
 
 def _extract_precip_array(ds: xr.Dataset):
@@ -24,6 +45,24 @@ def _extract_precip_array(ds: xr.Dataset):
     return da.values.astype(np.float32), lon, lat, units
 
 
+def _read_grib_eccodes_single(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, str]:
+    """Read the first GRIB message using eccodes (handles rotated grids & NDFD scanning)."""
+    with open(path, "rb") as f:
+        gid = eccodes.codes_grib_new_from_file(f)
+        if gid is None:
+            raise RuntimeError(f"Empty GRIB file: {path}")
+        try:
+            lats = eccodes.codes_get_double_array(gid, "latitudes")
+            lons = eccodes.codes_get_double_array(gid, "longitudes")
+            vals = eccodes.codes_get_values(gid).astype(np.float32)
+            missing = float(eccodes.codes_get(gid, "missingValue"))
+            units = str(eccodes.codes_get(gid, "units"))
+            vals = np.where((vals == missing) | (vals >= 9998.0), np.nan, vals)
+            return vals, lons, lats, units
+        finally:
+            eccodes.codes_release(gid)
+
+
 def _download_grib_field(url: str, tmpdir: Path):
     r = requests.get(url, timeout=45)
     r.raise_for_status()
@@ -33,6 +72,9 @@ def _download_grib_field(url: str, tmpdir: Path):
     return _extract_precip_array(ds)
 
 
+# ---------------------------------------------------------------------------
+# Stage IV (Observed Truth)
+# ---------------------------------------------------------------------------
 def fetch_stage4_24h(valid_end_utc: datetime) -> np.ndarray:
     """Sum four 6-hourly Stage IV CONUS GRIB2 files ending at valid_end_utc."""
     total = None
@@ -48,12 +90,19 @@ def fetch_stage4_24h(valid_end_utc: datetime) -> np.ndarray:
             )
             vals, lon, lat, _ = _download_grib_field(url, tmpdir)
             grid = regrid_to_conus(vals * MM_TO_IN, lon, lat, max_dist_deg=0.15)
-            total = grid if total is None else np.nansum([total, grid], axis=0)
+            if total is None:
+                total = grid
+            else:
+                both_nan = np.isnan(total) & np.isnan(grid)
+                total = np.where(both_nan, np.nan, np.nan_to_num(total) + np.nan_to_num(grid))
     return total
 
 
+# ---------------------------------------------------------------------------
+# Official: WPC, NDFD, NBM
+# ---------------------------------------------------------------------------
 def fetch_wpc_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
-    """Sum four 6-hourly WPC 2.5km p06m GRIB files for Days 1–7."""
+    """Sum four 6-hourly WPC 2.5km p06m GRIB files for Days 1-7."""
     wpc_stamp = (init_utc + timedelta(hours=12)).strftime("%Y%m%d%H")
     start_f = (lead_day - 1) * 24 + 6
     total = None
@@ -63,71 +112,408 @@ def fetch_wpc_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
             url = f"https://ftp-wpc.ncep.noaa.gov/2p5km_qpf/p06m_{wpc_stamp}f{fh:03d}.grb"
             vals, lon, lat, _ = _download_grib_field(url, tmpdir)
             grid = regrid_to_conus(vals * MM_TO_IN, lon, lat, max_dist_deg=0.1)
-            total = grid if total is None else np.nansum([total, grid], axis=0)
+            if total is None:
+                total = grid
+            else:
+                both_nan = np.isnan(total) & np.isnan(grid)
+                total = np.where(both_nan, np.nan, np.nan_to_num(total) + np.nan_to_num(grid))
     return total
 
 
-def fetch_gfs_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
-    """Sum four 6-hour GFS 0.25-deg APCP buckets (F12-36 for Day 1, etc.)."""
-    f_start = 12 + (lead_day - 1) * 24
+def _load_ndfd_snapshot() -> dict[datetime, tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    """Download and decode the live CONUS NDFD 1-3 day 6-hourly QPF mosaic once per run."""
+    global _NDFD_MESSAGES, _NDFD_FETCH_TRIED
+    with _NDFD_LOCK:
+        if _NDFD_FETCH_TRIED:
+            return _NDFD_MESSAGES or {}
+        _NDFD_FETCH_TRIED = True
+
+        url = "https://tgftp.nws.noaa.gov/SL.us008001/ST.opnl/DF.gr2/DC.ndfd/AR.conus/VP.001-003/ds.qpf.bin"
+        r = requests.get(url, timeout=60)
+        r.raise_for_status()
+
+        msgs: dict[datetime, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "ds.qpf.bin"
+            p.write_bytes(r.content)
+            with open(p, "rb") as f:
+                while True:
+                    gid = eccodes.codes_grib_new_from_file(f)
+                    if gid is None:
+                        break
+                    try:
+                        vdate = int(eccodes.codes_get(gid, "validityDate"))
+                        vtime = int(eccodes.codes_get(gid, "validityTime"))
+                        valid_dt = datetime.strptime(f"{vdate:08d}{vtime:04d}", "%Y%m%d%H%M")
+                        # Confirm 6-hour accumulation
+                        try:
+                            dur = int(eccodes.codes_get(gid, "lengthOfTimeRange"))
+                            if dur != 6:
+                                continue
+                        except Exception:
+                            pass
+                        lats = eccodes.codes_get_double_array(gid, "latitudes")
+                        lons = eccodes.codes_get_double_array(gid, "longitudes")
+                        vals = eccodes.codes_get_values(gid).astype(np.float32)
+                        missing = float(eccodes.codes_get(gid, "missingValue"))
+                        vals = np.where((vals == missing) | (vals >= 9998.0), np.nan, vals)
+                        msgs[valid_dt] = (vals, lons, lats)
+                    finally:
+                        eccodes.codes_release(gid)
+        _NDFD_MESSAGES = msgs
+        return _NDFD_MESSAGES
+
+
+def fetch_ndfd_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
+    """Sum four 6-hourly NDFD CONUS QPF grids (real-time cycles only, Days 1-3)."""
+    if lead_day > 3:
+        raise ValueError("NDFD QPF only covers Days 1-3")
+    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+    if abs((now_utc - init_utc).total_seconds()) > 24 * 3600:
+        raise RuntimeError("Skipping real-time NDFD snapshot for historical bootstrap cycle")
+
+    msgs = _load_ndfd_snapshot()
+    valid_end = init_utc + timedelta(hours=12 + 24 * lead_day)
     raw_total, lon, lat = None, None, None
-    for fh in range(f_start + 6, f_start + 25, 6):
-        H = Herbie(init_utc, model="gfs", product="pgrb2.0p25", fxx=fh)
-        ds = H.xarray(f":APCP:surface:{fh-6}-{fh} hour acc")
-        vals, lon, lat, _ = _extract_precip_array(ds)
-        raw_total = vals if raw_total is None else raw_total + vals
-    return regrid_to_conus(raw_total * MM_TO_IN, lon, lat, max_dist_deg=0.4)
+    for offset_h in (18, 12, 6, 0):
+        target_dt = valid_end - timedelta(hours=offset_h)
+        if target_dt not in msgs:
+            raise RuntimeError(f"NDFD 6h grid ending {target_dt:%Y-%m-%d %HZ} not in live ds.qpf.bin")
+        vals, lon, lat = msgs[target_dt]
+        if raw_total is None:
+            raw_total = vals.copy()
+        else:
+            both_nan = np.isnan(raw_total) & np.isnan(vals)
+            raw_total = np.where(both_nan, np.nan, np.nan_to_num(raw_total) + np.nan_to_num(vals))
+    return regrid_to_conus(raw_total * MM_TO_IN, lon, lat, max_dist_deg=0.1)
 
 
-def fetch_ecmwf_24h(init_utc: datetime, lead_day: int, model: str = "ifs") -> np.ndarray:
-    """Subtract cumulative ECMWF Open Data tp at f_end - f_start (auto-detects m vs kg/m2)."""
+# ---------------------------------------------------------------------------
+# Generic Smart NOAA Herbie APCP Helper (cumulative, 24h, or 6h/3h/1h buckets)
+# ---------------------------------------------------------------------------
+def _herbie_cached_apcp(
+    cache_tag: str,
+    init_utc: datetime,
+    fxx: int,
+    search: str,
+    herbie_kwargs: dict,
+):
+    key = (cache_tag, init_utc, fxx, search)
+    with _ENDPOINT_LOCK:
+        if key in _ENDPOINT_CACHE:
+            return _ENDPOINT_CACHE[key]
+
+    H = Herbie(init_utc, fxx=fxx, **herbie_kwargs)
+    ds = H.xarray(search, remove_grib=True)
+    res = _extract_precip_array(ds)
+    with _ENDPOINT_LOCK:
+        _ENDPOINT_CACHE[key] = res
+    return res
+
+
+def _filter_det_apcp_lines(inv) -> list[str]:
+    if inv is None or len(inv) == 0:
+        return []
+    lines = inv["search_this"].astype(str).tolist()
+    return [
+        ln for ln in lines
+        if ":APCP:surface:" in ln and ":prob" not in ln.lower() and "%" not in ln
+    ]
+
+
+def _fetch_herbie_24h_apcp(
+    cache_tag: str,
+    init_utc: datetime,
+    lead_day: int,
+    herbie_kwargs: dict,
+    max_dist_deg: float = 0.4,
+    prefer_cumulative: bool = True,
+) -> np.ndarray:
+    """Auto-detect cumulative (F_end - F_start), 24h bucket, or 6h/3h/1h APCP buckets."""
     f_start = 12 + (lead_day - 1) * 24
     f_end = f_start + 24
-    kwargs = {"model": model, "product": "oper"}
-    if model == "ifs":
-        kwargs["resolution"] = "0p25"
 
-    H1 = Herbie(init_utc, fxx=f_start, **kwargs)
-    H2 = Herbie(init_utc, fxx=f_end, **kwargs)
-    v1, lon, lat, units = _extract_precip_array(H1.xarray(":tp:"))
-    v2, _, _, _ = _extract_precip_array(H2.xarray(":tp:"))
+    H_end = Herbie(init_utc, fxx=f_end, **herbie_kwargs)
+    apcp_lines = _filter_det_apcp_lines(H_end.inventory())
 
-    # IFS Open Data tp is in meters; AIFS Open Data tp is in kg m**-2 (mm)
-    if "kg" in units or "mm" in units or model == "aifs":
-        scale = MM_TO_IN
-    else:
-        scale = M_TO_IN
+    # 1. Cumulative since F00 (fast: 2 files, endpoints cached across days)
+    cum_pat_end = f":APCP:surface:0-{f_end} hour acc"
+    if prefer_cumulative and any(cum_pat_end in ln for ln in apcp_lines):
+        v1, lon, lat, units = _herbie_cached_apcp(
+            cache_tag, init_utc, f_start, f":APCP:surface:0-{f_start} hour acc[^:]*:(?:$|[^p])", herbie_kwargs
+        )
+        v2, _, _, _ = _herbie_cached_apcp(
+            cache_tag, init_utc, f_end, f":APCP:surface:0-{f_end} hour acc[^:]*:(?:$|[^p])", herbie_kwargs
+        )
+        scale = _scale_from_units(units)
+        return regrid_to_conus(np.clip((v2 - v1) * scale, 0.0, None), lon, lat, max_dist_deg=max_dist_deg)
 
-    diff_in = np.clip((v2 - v1) * scale, 0.0, None)
-    return regrid_to_conus(diff_in, lon, lat, max_dist_deg=0.4)
+    # 2. Direct 24h bucket, else 6h / 3h / 1h buckets
+    chosen_step = None
+    for step in (24, 6, 3, 1):
+        pat = f":APCP:surface:{f_end - step}-{f_end} hour acc"
+        if any(pat in ln for ln in apcp_lines):
+            chosen_step = step
+            break
+
+    if chosen_step is None:
+        raise RuntimeError(f"No deterministic APCP interval found for {cache_tag} f{f_end}: {apcp_lines[:6]}")
+
+    raw_total, lon, lat, units = None, None, None, ""
+    for fh in range(f_start + chosen_step, f_end + 1, chosen_step):
+        search = f":APCP:surface:{fh - chosen_step}-{fh} hour acc[^:]*:(?:$|[^p])"
+        vals, lon, lat, units = _herbie_cached_apcp(cache_tag, init_utc, fh, search, herbie_kwargs)
+        raw_total = vals.copy() if raw_total is None else raw_total + vals
+
+    scale = _scale_from_units(units)
+    return regrid_to_conus(np.clip(raw_total * scale, 0.0, None), lon, lat, max_dist_deg=max_dist_deg)
+
+
+# ---------------------------------------------------------------------------
+# NOAA Models via Herbie: NBM, GFS, AIGFS, GEFS mean, HRRR, RRFS, RRFS1-5, REFSbm
+# ---------------------------------------------------------------------------
+def fetch_nbm_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
+    return _fetch_herbie_24h_apcp(
+        "nbm", init_utc, lead_day,
+        {"model": "nbm", "product": "co"},
+        max_dist_deg=0.1,
+        prefer_cumulative=False,
+    )
+
+
+def fetch_gfs_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
+    return _fetch_herbie_24h_apcp(
+        "gfs", init_utc, lead_day,
+        {"model": "gfs", "product": "pgrb2.0p25"},
+        max_dist_deg=0.4,
+        prefer_cumulative=False,
+    )
+
+
+def fetch_aigfs_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
+    return _fetch_herbie_24h_apcp(
+        "aigfs", init_utc, lead_day,
+        {"model": "aigfs", "product": "sfc"},
+        max_dist_deg=0.4,
+        prefer_cumulative=True,
+    )
+
+
+def fetch_gefs_mean_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
+    return _fetch_herbie_24h_apcp(
+        "gefs_ens", init_utc, lead_day,
+        {"model": "gefs", "product": "atmos.5", "member": "mean"},
+        max_dist_deg=0.7,
+        prefer_cumulative=False,
+    )
+
+
+def fetch_hrrr_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
+    if lead_day > 1:
+        raise ValueError("HRRR 00Z/12Z only runs to F48 (Day 1)")
+    return _fetch_herbie_24h_apcp(
+        "hrrr", init_utc, lead_day,
+        {"model": "hrrr", "product": "sfc"},
+        max_dist_deg=0.1,
+        prefer_cumulative=True,
+    )
+
+
+def fetch_rrfs_det_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
+    if lead_day > 3:
+        raise ValueError("RRFS deterministic runs to F84 (Days 1-3)")
+    return _fetch_herbie_24h_apcp(
+        "rrfs", init_utc, lead_day,
+        {"model": "rrfs", "product": "2dfld", "domain": "conus"},
+        max_dist_deg=0.1,
+        prefer_cumulative=True,
+    )
+
+
+def fetch_rrfs_member_24h(init_utc: datetime, lead_day: int, member: int) -> np.ndarray:
+    if lead_day > 2:
+        raise ValueError("RRFS ensemble members run to F60 (Days 1-2)")
+    return _fetch_herbie_24h_apcp(
+        f"rrfs{member}", init_utc, lead_day,
+        {"model": "rrfs", "product": "2dfldnomads", "member": member},
+        max_dist_deg=0.1,
+        prefer_cumulative=True,
+    )
 
 
 def fetch_refsbm_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
-    """Pull operational REFS blended mean (avrg = average of mean & pmmn), Days 1–2."""
     if lead_day > 2:
-        raise ValueError("REFSbm only runs to F60 (Days 1–2)")
+        raise ValueError("REFSbm (avrg) only runs to F60 (Days 1-2)")
+    return _fetch_herbie_24h_apcp(
+        "refsbm", init_utc, lead_day,
+        {"model": "refs", "product": "avrg", "domain": "conus"},
+        max_dist_deg=0.1,
+        prefer_cumulative=False,
+    )
+
+
+# ---------------------------------------------------------------------------
+# ECMWF Open Data: IFS, AIFS, IFS Ensemble Mean, AIFS Ensemble Mean
+# ---------------------------------------------------------------------------
+def _fetch_ecmwf_oper_tp(init_utc: datetime, fxx: int, model: str):
+    key = (f"ecmwf_{model}_oper", init_utc, fxx)
+    with _ENDPOINT_LOCK:
+        if key in _ENDPOINT_CACHE:
+            return _ENDPOINT_CACHE[key]
+
+    kwargs = {"model": model, "product": "oper"}
+    if model == "ifs":
+        kwargs["resolution"] = "0p25"
+    H = Herbie(init_utc, fxx=fxx, **kwargs)
+    res = _extract_precip_array(H.xarray(":tp:", remove_grib=True))
+    with _ENDPOINT_LOCK:
+        _ENDPOINT_CACHE[key] = res
+    return res
+
+
+def fetch_ecmwf_24h(init_utc: datetime, lead_day: int, model: str = "ifs") -> np.ndarray:
+    """Subtract cumulative ECMWF Open Data tp at f_end - f_start (auto-detects m vs mm)."""
     f_start = 12 + (lead_day - 1) * 24
     f_end = f_start + 24
+    v1, lon, lat, units = _fetch_ecmwf_oper_tp(init_utc, f_start, model)
+    v2, _, _, _ = _fetch_ecmwf_oper_tp(init_utc, f_end, model)
+    scale = _scale_from_units(units, force_mm=(model == "aifs"))
+    return regrid_to_conus(np.clip((v2 - v1) * scale, 0.0, None), lon, lat, max_dist_deg=0.4)
 
-    H_end = Herbie(init_utc, model="refs", product="avrg", domain="conus", fxx=f_end)
-    inv = H_end.inventory()
-    lines = inv["search_this"].astype(str).tolist() if inv is not None and len(inv) else []
 
-    # Check for 24h directly, then fall back to summing 6h, 3h, or 1h buckets
-    step = None
-    for candidate in (24, 6, 3, 1):
-        if any(f":APCP:surface:{f_end - candidate}-{f_end} hour acc" in line for line in lines):
-            step = candidate
-            break
+def _fetch_ecmwf_ens_mean_tp(init_utc: datetime, fxx: int, model: str):
+    """Download all 51 members (cf + 50 pf) of :tp: and average directly with eccodes."""
+    key = (f"ecmwf_{model}_enfo_mean", init_utc, fxx)
+    with _ENDPOINT_LOCK:
+        if key in _ENDPOINT_CACHE:
+            return _ENDPOINT_CACHE[key]
 
-    if step is None:
-        raise RuntimeError(f"No matching APCP interval in REFS avrg f{f_end}: {lines}")
+    kwargs = {"model": model, "product": "enfo"}
+    if model == "ifs":
+        kwargs["resolution"] = "0p25"
+    H = Herbie(init_utc, fxx=fxx, **kwargs)
+    local_grib = H.download(":tp:")
 
-    raw_total, lon, lat = None, None, None
-    for fh in range(f_start + step, f_end + 1, step):
-        H = H_end if fh == f_end else Herbie(init_utc, model="refs", product="avrg", domain="conus", fxx=fh)
-        ds = H.xarray(f":APCP:surface:{fh - step}-{fh} hour acc")
-        vals, lon, lat, _ = _extract_precip_array(ds)
-        raw_total = vals if raw_total is None else raw_total + vals
+    running_sum = None
+    lons = lats = None
+    units = ""
+    count = 0
+    try:
+        with open(local_grib, "rb") as f:
+            while True:
+                gid = eccodes.codes_grib_new_from_file(f)
+                if gid is None:
+                    break
+                try:
+                    vals = eccodes.codes_get_values(gid).astype(np.float64)
+                    if running_sum is None:
+                        running_sum = vals
+                        lats = eccodes.codes_get_double_array(gid, "latitudes")
+                        lons = eccodes.codes_get_double_array(gid, "longitudes")
+                        units = str(eccodes.codes_get(gid, "units"))
+                    else:
+                        running_sum += vals
+                    count += 1
+                finally:
+                    eccodes.codes_release(gid)
+    finally:
+        Path(local_grib).unlink(missing_ok=True)
 
-    return regrid_to_conus(raw_total * MM_TO_IN, lon, lat, max_dist_deg=0.1)
+    if count == 0 or running_sum is None:
+        raise RuntimeError(f"No :tp: messages decoded from {model} enfo f{fxx}")
+
+    mean_vals = (running_sum / count).astype(np.float32)
+    res = (mean_vals, lons, lats, units)
+    with _ENDPOINT_LOCK:
+        _ENDPOINT_CACHE[key] = res
+    return res
+
+
+def fetch_ecmwf_ens_mean_24h(init_utc: datetime, lead_day: int, model: str = "ifs") -> np.ndarray:
+    """Compute 24h ECMWF/AIFS ensemble mean QPF from cumulative enfo tp endpoints."""
+    f_start = 12 + (lead_day - 1) * 24
+    f_end = f_start + 24
+    v1, lon, lat, units = _fetch_ecmwf_ens_mean_tp(init_utc, f_start, model)
+    v2, _, _, _ = _fetch_ecmwf_ens_mean_tp(init_utc, f_end, model)
+    scale = _scale_from_units(units, force_mm=(model == "aifs"))
+    return regrid_to_conus(np.clip((v2 - v1) * scale, 0.0, None), lon, lat, max_dist_deg=0.4)
+
+
+# ---------------------------------------------------------------------------
+# Environment Canada (MSC Datamart): CMC GDPS 15km & CMC reg RDPS 10km
+# ---------------------------------------------------------------------------
+_HREF_RE = re.compile(r'href="([^"]+\.grib2)"')
+
+
+def _fetch_msc_endpoint(model_path: str, res_dir: str, init_utc: datetime, fxx: int):
+    key = (f"msc_{model_path}", init_utc, fxx)
+    with _ENDPOINT_LOCK:
+        if key in _ENDPOINT_CACHE:
+            return _ENDPOINT_CACHE[key]
+
+    ymd = init_utc.strftime("%Y%m%d")
+    hh = init_utc.strftime("%H")
+    stamp_iso = f"{ymd}T{hh}Z"
+    stamp_old = f"{ymd}{hh}"
+    fh3 = f"{fxx:03d}"
+
+    base_urls = [
+        f"https://dd.weather.gc.ca/{ymd}/WXO-DD/{model_path}/{res_dir}/{hh}/{fh3}/",
+        f"https://dd.weather.gc.ca/today/{model_path}/{res_dir}/{hh}/{fh3}/",
+    ]
+
+    chosen_url = None
+    for base in base_urls:
+        try:
+            r = requests.get(base, timeout=30)
+            if r.status_code != 200:
+                continue
+            files = _HREF_RE.findall(r.text)
+            for fn in files:
+                low = fn.lower()
+                if (stamp_iso not in fn) and (stamp_old not in fn):
+                    continue
+                if ("totalprecipitation" in low or "apcp" in low) and "rate" not in low and "prob" not in low:
+                    if f"pt{fh3}h" in low or f"_p{fh3}" in low:
+                        chosen_url = base + fn
+                        break
+            if chosen_url:
+                break
+        except Exception:
+            continue
+
+    if not chosen_url:
+        raise RuntimeError(f"Could not find MSC {model_path} precip GRIB2 for {stamp_iso} f{fh3}")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        r = requests.get(chosen_url, timeout=60)
+        r.raise_for_status()
+        p = Path(tmp) / Path(chosen_url).name
+        p.write_bytes(r.content)
+        res = _read_grib_eccodes_single(p)
+
+    with _ENDPOINT_LOCK:
+        _ENDPOINT_CACHE[key] = res
+    return res
+
+
+def fetch_cmc_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
+    """CMC Global (GDPS 15 km) cumulative precipitation difference, Days 1-7."""
+    f_start = 12 + (lead_day - 1) * 24
+    f_end = f_start + 24
+    v1, lon, lat, units = _fetch_msc_endpoint("model_gdps", "15km", init_utc, f_start)
+    v2, _, _, _ = _fetch_msc_endpoint("model_gdps", "15km", init_utc, f_end)
+    scale = _scale_from_units(units, force_mm=True)
+    return regrid_to_conus(np.clip((v2 - v1) * scale, 0.0, None), lon, lat, max_dist_deg=0.35)
+
+
+def fetch_cmc_reg_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
+    """CMC Regional (RDPS 10 km) cumulative precipitation difference, Days 1-3."""
+    if lead_day > 3:
+        raise ValueError("CMC reg (RDPS) runs to F84 (Days 1-3)")
+    f_start = 12 + (lead_day - 1) * 24
+    f_end = f_start + 24
+    v1, lon, lat, units = _fetch_msc_endpoint("model_rdps", "10km", init_utc, f_start)
+    v2, _, _, _ = _fetch_msc_endpoint("model_rdps", "10km", init_utc, f_end)
+    scale = _scale_from_units(units, force_mm=True)
+    return regrid_to_conus(np.clip((v2 - v1) * scale, 0.0, None), lon, lat, max_dist_deg=0.25)
