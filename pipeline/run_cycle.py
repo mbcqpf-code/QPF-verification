@@ -145,12 +145,13 @@ def _ingest_single_model(
     init_utc: datetime,
     leads_override: list[int] | None,
     force: bool,
-) -> list[str]:
+) -> tuple[list[str], set[tuple[str, str, str]]]:
     model_id: str = cfg["id"]
     max_lead: int = cfg["max_lead"]
     fetcher: Callable[[datetime, int], object] = cfg["fn"]
     leads = leads_override if leads_override is not None else list(range(1, max_lead + 1))
     logs: list[str] = []
+    written: set[tuple[str, str, str]] = set()
 
     for lead in leads:
         if lead > max_lead:
@@ -168,6 +169,7 @@ def _ingest_single_model(
         try:
             grid_in = fetcher(init_utc, lead)
             save_data_png(grid_in, str(out_png))
+            written.add((p_id, model_id, str(lead)))
             logs.append(f"  [OK]   {p_id}/{out_png.name} (init {init_utc:%Y%m%d %HZ})")
         except Exception as exc:
             msg = str(exc)
@@ -176,7 +178,7 @@ def _ingest_single_model(
             else:
                 logs.append(f"  [WARN] {model_id} D{lead} ({p_id}) failed: {msg}")
                 traceback.print_exc(limit=1)
-    return logs
+    return logs, written
 
 
 def ingest_cycle(
@@ -185,29 +187,37 @@ def ingest_cycle(
     leads_override: list[int] | None = None,
     force: bool = False,
     workers: int = 4,
-) -> None:
+    model_ids: set[str] | None = None,
+) -> set[tuple[str, str, str]]:
     """Download forecasts for a single 00Z/12Z init cycle in parallel across models."""
     _ = herbie_config
+    selected = [cfg for cfg in MODEL_REGISTRY if not model_ids or cfg["id"] in model_ids]
     t0 = time.monotonic()
-    print(f"\n=== Ingesting {len(MODEL_REGISTRY)} models for cycle {init_utc:%Y-%m-%d %HZ} (workers={workers}) ===", flush=True)
+    written_all: set[tuple[str, str, str]] = set()
+    print(f"\n=== Ingesting {len(selected)} model(s) for cycle {init_utc:%Y-%m-%d %HZ} (workers={workers}) ===", flush=True)
     try:
-        if workers <= 1:
-            for cfg in MODEL_REGISTRY:
-                for line in _ingest_single_model(cfg, data_dir, init_utc, leads_override, force):
+        if workers <= 1 or len(selected) <= 1:
+            for cfg in selected:
+                logs, written = _ingest_single_model(cfg, data_dir, init_utc, leads_override, force)
+                written_all.update(written)
+                for line in logs:
                     print(line, flush=True)
         else:
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 futs = {
                     pool.submit(_ingest_single_model, cfg, data_dir, init_utc, leads_override, force): cfg["id"]
-                    for cfg in MODEL_REGISTRY
+                    for cfg in selected
                 }
                 for fut in as_completed(futs):
-                    for line in fut.result():
+                    logs, written = fut.result()
+                    written_all.update(written)
+                    for line in logs:
                         print(line, flush=True)
     finally:
         clear_endpoint_cache()
         elapsed = time.monotonic() - t0
         print(f"--- Finished cycle {init_utc:%Y-%m-%d %HZ} in {elapsed:.1f}s ---", flush=True)
+    return written_all
 
 
 def _needs_upgrade(entry: dict) -> bool:
@@ -219,8 +229,14 @@ def _needs_upgrade(entry: dict) -> bool:
     return ("5.00" not in th) or ("h" not in sample)
 
 
-def update_stage4_and_verify(data_dir: Path, now_utc: datetime, refresh_count: int = 4) -> None:
+def update_stage4_and_verify(
+    data_dir: Path,
+    now_utc: datetime,
+    refresh_count: int = 4,
+    rescore_keys: set[tuple[str, str, str]] | None = None,
+) -> None:
     """Refresh recent Stage IV periods, fill missing Stage IV (<=10d old), and score CONUS land."""
+    rescore_keys = rescore_keys or set()
     scores_path = data_dir / "scores.json"
     scores: dict = json.loads(scores_path.read_text()) if scores_path.exists() else {}
     conus_mask = get_conus_mask(data_dir)
@@ -231,7 +247,6 @@ def update_stage4_and_verify(data_dir: Path, now_utc: datetime, refresh_count: i
     recent_refresh_ids = {period_id_from_dt(dt) for dt in recent_ends}
     nomads_cutoff = now_utc - timedelta(days=10)
 
-    # Pull Stage IV for the last `refresh_count` periods (late QC) + any missing completed period <=10d old
     targets: list[datetime] = []
     for p_dir in sorted(data_dir.iterdir(), reverse=True):
         if not p_dir.is_dir():
@@ -274,7 +289,8 @@ def update_stage4_and_verify(data_dir: Path, now_utc: datetime, refresh_count: i
                 continue
             model_id, lead_str = m.group(1), m.group(2)
             existing = p_scores.get(model_id, {}).get(lead_str)
-            if existing and p_id not in refreshed_ids and not _needs_upgrade(existing):
+            was_overwritten = (p_id, model_id, lead_str) in rescore_keys
+            if existing and p_id not in refreshed_ids and not was_overwritten and not _needs_upgrade(existing):
                 continue
 
             if obs_grid is None:
@@ -394,6 +410,12 @@ def main() -> None:
     parser.add_argument("--retain-days", type=int, default=30)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument(
+        "--models",
+        type=str,
+        default="",
+        help="Optional comma-separated model IDs to ingest (e.g. 'nbm' or 'cmc,cmc_reg'); empty = all",
+    )
+    parser.add_argument(
         "--backfill-days",
         type=int,
         default=0,
@@ -415,6 +437,13 @@ def main() -> None:
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
 
+    model_ids = {m.strip().lower() for m in args.models.split(",") if m.strip()} or None
+    if model_ids:
+        known = {m["id"] for m in MODEL_REGISTRY}
+        unknown = model_ids - known
+        if unknown:
+            raise ValueError(f"Unknown model ID(s): {', '.join(sorted(unknown))}")
+
     run_start = time.monotonic()
     args.data_dir.mkdir(parents=True, exist_ok=True)
     now_utc = utc_now_naive()
@@ -424,8 +453,8 @@ def main() -> None:
         else determine_latest_init_cycle(now_utc)
     )
 
+    written_keys: set[tuple[str, str, str]] = set()
     if args.backfill_days > 0:
-        # Newest -> oldest 00Z/12Z cycles covering `backfill_days` days (+1 extra cycle so latest verified date gets full D1-D7)
         total_steps = args.backfill_days * 2 + 1
         cycles = [latest_init - timedelta(hours=12 * i) for i in range(total_steps)]
         print(
@@ -442,19 +471,27 @@ def main() -> None:
                     flush=True,
                 )
                 break
-            ingest_cycle(args.data_dir, cycle_dt, force=args.force, workers=args.workers)
+            written_keys.update(
+                ingest_cycle(args.data_dir, cycle_dt, force=args.force, workers=args.workers, model_ids=model_ids)
+            )
     else:
-        # First-run bootstrap: pull 1 recent verified Day-1 case so the UI has scores immediately
         has_existing_stage4 = any(args.data_dir.glob("*/stage4.png"))
         if not has_existing_stage4 and not args.skip_bootstrap:
             latest_completed = determine_recent_valid_ends(now_utc, count=1)[0]
             bootstrap_init = latest_completed - timedelta(hours=36)
             print(f"Fresh archive detected — bootstrapping Day 1 for {period_id_from_dt(latest_completed)}")
-            ingest_cycle(args.data_dir, bootstrap_init, leads_override=[1], force=args.force, workers=args.workers)
+            written_keys.update(
+                ingest_cycle(
+                    args.data_dir, bootstrap_init, leads_override=[1], force=args.force,
+                    workers=args.workers, model_ids=model_ids,
+                )
+            )
 
-        ingest_cycle(args.data_dir, latest_init, force=args.force, workers=args.workers)
+        written_keys.update(
+            ingest_cycle(args.data_dir, latest_init, force=args.force, workers=args.workers, model_ids=model_ids)
+        )
 
-    update_stage4_and_verify(args.data_dir, now_utc, refresh_count=4)
+    update_stage4_and_verify(args.data_dir, now_utc, refresh_count=4, rescore_keys=written_keys)
     prune_old_periods(args.data_dir, now_utc, retain_days=args.retain_days)
     build_manifest(args.data_dir, now_utc)
 
