@@ -2,17 +2,24 @@ name: Update QPF Archive & Verification
 
 on:
   schedule:
-    - cron: "30 10 * * *"   # 00Z models (12Z-12Z valid) + Stage IV backfill
-    - cron: "30 22 * * *"   # 12Z models (00Z-00Z valid) + Stage IV backfill
+    - cron: "30 10 * * *"   # Primary 00Z cycle (12Z-12Z)
+    - cron: "30 14 * * *"   # Backup / retry for 00Z cycle + late models
+    - cron: "30 22 * * *"   # Primary 12Z cycle (00Z-00Z)
+    - cron: "30 2 * * *"    # Backup / retry for 12Z cycle + late models
   workflow_dispatch:
     inputs:
       backfill_days:
-        description: "Days of past 00Z/12Z cycles to backfill (0 = normal run, 5-7 recommended)"
+        description: "Days of past 00Z/12Z cycles to backfill (0 = normal 4-cycle self-heal)"
         required: false
         default: "0"
         type: string
       models:
         description: "Optional comma-separated model IDs only (e.g. nbm); leave blank for all"
+        required: false
+        default: ""
+        type: string
+      purge_model:
+        description: "Optional single model ID to wipe old PNGs & scores before ingest (e.g. ndfd)"
         required: false
         default: ""
         type: string
@@ -24,6 +31,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: qpf-archive-deploy
+  cancel-in-progress: false
 
 jobs:
   update:
@@ -55,6 +66,7 @@ jobs:
         run: |
           BACKFILL="${{ inputs.backfill_days || '0' }}"
           MODELS="${{ inputs.models || '' }}"
+          PURGE="${{ inputs.purge_model || '' }}"
           FORCE_FLAG=""
           if [ "${{ inputs.force }}" = "true" ]; then
             FORCE_FLAG="--force"
@@ -62,8 +74,10 @@ jobs:
           python -m pipeline.run_cycle \
             --data-dir site/data \
             --retain-days 30 \
+            --lookback-cycles 4 \
             --backfill-days "$BACKFILL" \
             --models "$MODELS" \
+            --purge-model "$PURGE" \
             --max-minutes 42 \
             $FORCE_FLAG
 
