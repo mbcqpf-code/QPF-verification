@@ -11,7 +11,7 @@ import requests
 import xarray as xr
 from herbie import Herbie
 
-from .grid import regrid_to_conus
+from .grid import normalize_lon, regrid_to_conus
 
 MM_TO_IN = 1.0 / 25.4
 M_TO_IN = 39.3700787
@@ -48,6 +48,34 @@ def _extract_precip_array(ds: xr.Dataset):
     units = str(da.attrs.get("units", "")).lower()
     return da.values.astype(np.float32), lon, lat, units
 
+def _unscan_if_alternating(gid: int, vals: np.ndarray, lons: np.ndarray) -> np.ndarray:
+    """Fix boustrophedon (alternativeRowScanning=1) row mirroring on NDFD/Lambert GRIB2 grids."""
+    try:
+        alt_scan = int(eccodes.codes_get(gid, "alternativeRowScanning"))
+    except Exception:
+        return vals
+    if alt_scan != 1:
+        return vals
+
+    try:
+        nx = int(eccodes.codes_get(gid, "Nx"))
+        ny = int(eccodes.codes_get(gid, "Ny"))
+    except Exception:
+        nx = int(eccodes.codes_get(gid, "Ni"))
+        ny = int(eccodes.codes_get(gid, "Nj"))
+
+    if vals.size != nx * ny or lons.size != nx * ny or ny < 2:
+        return vals
+
+    lons_2d = normalize_lon(lons).reshape((ny, nx))
+    row0_dir = np.sign(lons_2d[0, -1] - lons_2d[0, 0])
+    row1_dir = np.sign(lons_2d[1, -1] - lons_2d[1, 0])
+    # Only flip odd rows of vals if eccodes returned lons in standard (non-alternating) order
+    if row0_dir != 0 and row0_dir == row1_dir:
+        vals_2d = vals.reshape((ny, nx)).copy()
+        vals_2d[1::2, :] = vals_2d[1::2, ::-1]
+        return vals_2d.ravel()
+    return vals
 
 def _read_grib_eccodes_single(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, str]:
     """Read the first GRIB message using eccodes (handles rotated grids & NDFD scanning)."""
@@ -166,7 +194,6 @@ def _load_ndfd_snapshot() -> dict[datetime, tuple[np.ndarray, np.ndarray, np.nda
                         vdate = int(eccodes.codes_get(gid, "validityDate"))
                         vtime = int(eccodes.codes_get(gid, "validityTime"))
                         valid_dt = datetime.strptime(f"{vdate:08d}{vtime:04d}", "%Y%m%d%H%M")
-                        # Confirm 6-hour accumulation
                         try:
                             dur = int(eccodes.codes_get(gid, "lengthOfTimeRange"))
                             if dur != 6:
@@ -178,6 +205,7 @@ def _load_ndfd_snapshot() -> dict[datetime, tuple[np.ndarray, np.ndarray, np.nda
                         vals = eccodes.codes_get_values(gid).astype(np.float32)
                         missing = float(eccodes.codes_get(gid, "missingValue"))
                         vals = np.where((vals == missing) | (vals >= 9998.0), np.nan, vals)
+                        vals = _unscan_if_alternating(gid, vals, lons)
                         msgs[valid_dt] = (vals, lons, lats)
                     finally:
                         eccodes.codes_release(gid)
@@ -186,12 +214,12 @@ def _load_ndfd_snapshot() -> dict[datetime, tuple[np.ndarray, np.ndarray, np.nda
 
 
 def fetch_ndfd_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
-    """Sum four 6-hourly NDFD CONUS QPF grids (real-time cycles only, Days 1-3)."""
+    """Sum four 6-hourly NDFD CONUS QPF grids (live current cycle only, Days 1-3)."""
     if lead_day > 3:
         raise ValueError("NDFD QPF only covers Days 1-3")
     now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
-    if abs((now_utc - init_utc).total_seconds()) > 24 * 3600:
-        raise RuntimeError("Skipping real-time NDFD snapshot for historical bootstrap cycle")
+    if abs((now_utc - init_utc).total_seconds()) > 15 * 3600:
+        raise RuntimeError("Skipping real-time NDFD snapshot for older cycle")
 
     msgs = _load_ndfd_snapshot()
     valid_end = init_utc + timedelta(hours=12 + 24 * lead_day)
