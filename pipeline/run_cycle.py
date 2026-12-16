@@ -403,6 +403,30 @@ def build_manifest(data_dir: Path, now_utc: datetime) -> None:
     (data_dir / "manifest.json").write_text(json.dumps(manifest, indent=2))
     print(f"\n=== Wrote manifest.json ({len(periods)} period(s), {len(MODEL_REGISTRY)} models) ===")
 
+def purge_model_data(data_dir: Path, model_id: str) -> None:
+    """Remove all saved PNGs and scores.json entries for a single model (e.g. after a bug fix)."""
+    removed_pngs = 0
+    for p_dir in sorted(data_dir.iterdir()):
+        if not p_dir.is_dir() or not PERIOD_RE.match(p_dir.name):
+            continue
+        for png in p_dir.glob(f"{model_id}_d*.png"):
+            png.unlink()
+            removed_pngs += 1
+
+    scores_path = data_dir / "scores.json"
+    removed_scores = 0
+    if scores_path.exists():
+        scores = json.loads(scores_path.read_text())
+        for p_id in list(scores.keys()):
+            if model_id in scores[p_id]:
+                del scores[p_id][model_id]
+                removed_scores += 1
+        scores_path.write_text(json.dumps(scores, separators=(",", ":")))
+
+    print(
+        f"\n=== Purged '{model_id}': {removed_pngs} PNG(s) and {removed_scores} period score block(s) ===",
+        flush=True,
+    )
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run QPF ingest, Stage IV verification, and prune.")
@@ -410,10 +434,22 @@ def main() -> None:
     parser.add_argument("--retain-days", type=int, default=30)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument(
+        "--lookback-cycles",
+        type=int,
+        default=4,
+        help="On normal runs, check this many recent 12-hr cycles (default 4 = 48h) to fill missed runs",
+    )
+    parser.add_argument(
         "--models",
         type=str,
         default="",
-        help="Optional comma-separated model IDs to ingest (e.g. 'nbm' or 'cmc,cmc_reg'); empty = all",
+        help="Optional comma-separated model IDs to ingest (e.g. 'nbm'); empty = all",
+    )
+    parser.add_argument(
+        "--purge-model",
+        type=str,
+        default="",
+        help="Optional single model ID to wipe PNGs & scores.json history before ingesting",
     )
     parser.add_argument(
         "--backfill-days",
@@ -431,18 +467,22 @@ def main() -> None:
         "--init",
         type=str,
         default=None,
-        help="Optional explicit init cycle YYYYMMDDHH (e.g. 2026120912)",
+        help="Optional explicit init cycle YYYYMMDDHH (e.g. 2026121600)",
     )
     parser.add_argument("--skip-bootstrap", action="store_true")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
 
+    known = {m["id"] for m in MODEL_REGISTRY}
     model_ids = {m.strip().lower() for m in args.models.split(",") if m.strip()} or None
     if model_ids:
-        known = {m["id"] for m in MODEL_REGISTRY}
         unknown = model_ids - known
         if unknown:
             raise ValueError(f"Unknown model ID(s): {', '.join(sorted(unknown))}")
+
+    purge_id = args.purge_model.strip().lower()
+    if purge_id and purge_id not in known:
+        raise ValueError(f"Unknown --purge-model ID: {purge_id}")
 
     run_start = time.monotonic()
     args.data_dir.mkdir(parents=True, exist_ok=True)
@@ -453,27 +493,13 @@ def main() -> None:
         else determine_latest_init_cycle(now_utc)
     )
 
+    if purge_id:
+        purge_model_data(args.data_dir, purge_id)
+
     written_keys: set[tuple[str, str, str]] = set()
     if args.backfill_days > 0:
         total_steps = args.backfill_days * 2 + 1
         cycles = [latest_init - timedelta(hours=12 * i) for i in range(total_steps)]
-        print(
-            f"=== Backfill mode: {len(cycles)} cycles from {cycles[0]:%Y-%m-%d %HZ} "
-            f"back to {cycles[-1]:%Y-%m-%d %HZ} (budget={args.max_minutes or 'unlimited'} min) ===",
-            flush=True,
-        )
-        for idx, cycle_dt in enumerate(cycles, start=1):
-            elapsed_min = (time.monotonic() - run_start) / 60.0
-            if args.max_minutes > 0 and idx > 1 and elapsed_min >= args.max_minutes:
-                print(
-                    f"\n=== Time budget reached ({elapsed_min:.1f} / {args.max_minutes:.0f} min) "
-                    f"after {idx - 1}/{len(cycles)} cycles. Re-run with the same backfill_days to resume! ===",
-                    flush=True,
-                )
-                break
-            written_keys.update(
-                ingest_cycle(args.data_dir, cycle_dt, force=args.force, workers=args.workers, model_ids=model_ids)
-            )
     else:
         has_existing_stage4 = any(args.data_dir.glob("*/stage4.png"))
         if not has_existing_stage4 and not args.skip_bootstrap:
@@ -486,12 +512,28 @@ def main() -> None:
                     workers=args.workers, model_ids=model_ids,
                 )
             )
+        n_cycles = max(1, args.lookback_cycles)
+        cycles = [latest_init - timedelta(hours=12 * i) for i in range(n_cycles)]
 
+    print(
+        f"=== Checking {len(cycles)} cycle(s) from {cycles[0]:%Y-%m-%d %HZ} "
+        f"back to {cycles[-1]:%Y-%m-%d %HZ} (budget={args.max_minutes or 'unlimited'} min) ===",
+        flush=True,
+    )
+    for idx, cycle_dt in enumerate(cycles, start=1):
+        elapsed_min = (time.monotonic() - run_start) / 60.0
+        if args.max_minutes > 0 and idx > 1 and elapsed_min >= args.max_minutes:
+            print(
+                f"\n=== Time budget reached ({elapsed_min:.1f} / {args.max_minutes:.0f} min) "
+                f"after {idx - 1}/{len(cycles)} cycles. ===",
+                flush=True,
+            )
+            break
         written_keys.update(
-            ingest_cycle(args.data_dir, latest_init, force=args.force, workers=args.workers, model_ids=model_ids)
+            ingest_cycle(args.data_dir, cycle_dt, force=args.force, workers=args.workers, model_ids=model_ids)
         )
 
-    update_stage4_and_verify(args.data_dir, now_utc, refresh_count=4, rescore_keys=written_keys)
+    update_stage4_and_verify(args.data_dir, now_utc, refresh_count=6, rescore_keys=written_keys)
     prune_old_periods(args.data_dir, now_utc, retain_days=args.retain_days)
     build_manifest(args.data_dir, now_utc)
 
