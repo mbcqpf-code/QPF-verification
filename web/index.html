@@ -10,9 +10,9 @@
   <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
   <style>
     :root {
-      --bg: #0b1120;
-      --panel: #111827;
-      --panel-2: #162033;
+      --bg: #080d1a;
+      --panel: #0f172a;
+      --panel-2: #152036;
       --border: #1e293b;
       --border-hi: #334155;
       --text: #e2e8f0;
@@ -32,7 +32,7 @@
     html, body {
       margin: 0; padding: 0;
       background: var(--bg); color: var(--text);
-      font-family: var(--font-sans); font-size: 13px; line-height: 1.4;
+      font-family: var(--font-sans); font-size: 13px; line-height: 1.38;
       min-height: 100vh; overflow-x: hidden;
     }
     button, select {
@@ -46,14 +46,14 @@
     /* Top Header */
     .topbar {
       position: sticky; top: 0; z-index: 40;
-      background: rgba(11, 17, 32, 0.94); backdrop-filter: blur(10px);
+      background: rgba(8, 13, 26, 0.95); backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
-      padding: 8px 14px;
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 7px 12px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
     .brand-icon {
-      width: 30px; height: 30px; border-radius: 8px;
+      width: 28px; height: 28px; border-radius: 7px;
       background: linear-gradient(135deg, #0284c7, #2563eb);
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 2px 10px rgba(2, 132, 199, 0.35); flex-shrink: 0;
@@ -61,21 +61,21 @@
     .brand-title { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; color: #f8fafc; }
     .badge {
       display: inline-flex; align-items: center; gap: 5px;
-      padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
       font-family: var(--font-mono); border: 1px solid transparent; white-space: nowrap;
     }
     .badge-live { background: rgba(16, 185, 129, 0.14); color: #34d399; border-color: rgba(16, 185, 129, 0.35); }
     .badge-demo { background: rgba(245, 158, 11, 0.14); color: #fbbf24; border-color: rgba(245, 158, 11, 0.35); }
     .badge-domain { background: rgba(56, 189, 248, 0.12); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.3); }
-    .dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
 
     .nav-tabs {
-      display: flex; align-items: center; gap: 4px;
+      display: flex; align-items: center; gap: 3px;
       background: var(--panel); border: 1px solid var(--border);
-      padding: 3px; border-radius: 10px;
+      padding: 3px; border-radius: 9px;
     }
     .nav-tab {
-      padding: 6px 12px; border-radius: 7px; font-size: 12px; font-weight: 600;
+      padding: 5px 11px; border-radius: 6px; font-size: 12px; font-weight: 600;
       color: var(--text-dim); transition: all 0.15s;
     }
     .nav-tab:hover { color: #f8fafc; }
@@ -83,7 +83,7 @@
       background: var(--accent-bg); color: #7dd3fc; border: 1px solid var(--accent-bd);
     }
     .btn-outline {
-      padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 500;
+      padding: 5px 10px; border-radius: 7px; font-size: 11px; font-weight: 500;
       background: var(--panel); border: 1px solid var(--border); color: var(--text-dim);
       transition: all 0.15s;
     }
@@ -92,10 +92,10 @@
     /* Control Strip */
     .controlbar {
       background: var(--panel); border-bottom: 1px solid var(--border);
-      padding: 8px 14px;
-      display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+      padding: 6px 12px;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
     }
-    .ctrl-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .ctrl-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
     .ctrl-label {
       font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
       color: var(--text-mute);
@@ -103,63 +103,71 @@
     .seg {
       display: inline-flex; align-items: center; gap: 2px;
       background: var(--bg); border: 1px solid var(--border);
-      padding: 2px; border-radius: 8px;
+      padding: 2px; border-radius: 7px;
     }
     .seg-btn {
-      padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 500;
-      font-family: var(--font-mono); color: var(--text-dim); transition: all 0.12s;
+      padding: 4px 8px; border-radius: 5px; font-size: 11px; font-weight: 500;
+      font-family: var(--font-mono); color: var(--text-dim); transition: all 0.12s; white-space: nowrap;
     }
     .seg-btn:hover:not(:disabled) { color: #f8fafc; background: rgba(148, 163, 184, 0.1); }
     .seg-btn.active { background: var(--accent); color: #082f49; font-weight: 700; }
     .select-box {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
-      padding: 5px 8px; font-size: 11px; font-family: var(--font-mono); color: var(--text);
+      background: var(--bg); border: 1px solid var(--border); border-radius: 7px;
+      padding: 4px 8px; font-size: 11px; font-family: var(--font-mono); color: var(--text);
       max-width: 240px;
     }
     .select-box:focus { border-color: var(--accent); }
     .icon-btn {
-      width: 26px; height: 26px; border-radius: 7px;
+      width: 25px; height: 25px; border-radius: 6px;
       background: var(--bg); border: 1px solid var(--border);
       display: inline-flex; align-items: center; justify-content: center;
       color: var(--text-dim); font-weight: 700; font-size: 12px;
     }
     .icon-btn:hover:not(:disabled) { border-color: var(--border-hi); color: #f8fafc; }
     .pill-toggle {
-      padding: 5px 9px; border-radius: 8px; font-size: 11px; font-weight: 600;
+      padding: 4px 9px; border-radius: 7px; font-size: 11px; font-weight: 600;
       font-family: var(--font-mono); background: var(--bg); border: 1px solid var(--border);
-      color: var(--text-dim); transition: all 0.15s;
+      color: var(--text-dim); transition: all 0.15s; white-space: nowrap;
     }
     .pill-toggle:hover:not(:disabled) { border-color: var(--border-hi); color: #f8fafc; }
     .pill-toggle.active {
       background: var(--accent-bg); color: #7dd3fc; border-color: var(--accent-bd);
     }
 
-    /* Main Workspace */
-    .workspace { padding: 12px 14px 28px; max-width: 1720px; margin: 0 auto; }
+    /* Full-Bleed Responsive Workspace */
+    .workspace {
+      width: 100%; max-width: 1840px; margin: 0 auto;
+      padding: 10px 12px 20px;
+    }
 
-    /* Map View Layout */
+    /* Map View Layout: Docked 236px Sidebar + Flexible Main Column */
     .map-layout {
-      display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 12px; align-items: start;
+      display: flex; align-items: flex-start; gap: 10px; width: 100%;
     }
+    .sidebar-col { width: 236px; flex-shrink: 0; }
+    .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
     @media (max-width: 960px) {
-      .map-layout { grid-template-columns: 1fr; }
+      .map-layout { flex-direction: column; }
+      .sidebar-col { width: 100%; }
     }
+
     .card {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
       overflow: hidden;
     }
     .card-hd {
-      padding: 10px 12px; border-bottom: 1px solid var(--border);
+      padding: 8px 14px; border-bottom: 1px solid var(--border);
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(15, 23, 42, 0.9);
     }
-    .sidebar { max-height: calc(100vh - 140px); overflow-y: auto; }
-    @media (max-width: 960px) { .sidebar { max-height: 260px; } }
+    .sidebar { max-height: calc(100vh - 118px); overflow-y: auto; }
+    @media (max-width: 960px) { .sidebar { max-height: 220px; } }
     .group-hd {
-      padding: 8px 12px 4px; font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+      padding: 7px 12px 3px; font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
       text-transform: uppercase; color: var(--text-mute);
     }
     .model-row {
-      width: 100%; padding: 6px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      width: 100%; padding: 5px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
       font-size: 12px; color: var(--text-dim); border-left: 3px solid transparent;
       transition: all 0.12s; text-align: left;
     }
@@ -167,7 +175,7 @@
     .model-row.active {
       background: rgba(56, 189, 248, 0.12); color: #f8fafc; border-left-color: var(--accent); font-weight: 600;
     }
-    .model-row.dim { opacity: 0.45; }
+    .model-row.dim { opacity: 0.42; }
     .score-chip {
       padding: 2px 6px; border-radius: 5px; font-size: 10px; font-family: var(--font-mono); font-weight: 600;
     }
@@ -176,98 +184,159 @@
     .chip-lo { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
     .chip-na { background: rgba(148, 163, 184, 0.12); color: #94a3b8; }
 
-    /* Map Canvas Stage */
-    .map-stage-wrap { padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+    /* Polished Framed Map Stage (Eliminates Excess Blank Space) */
+    .map-stage-outer {
+      padding: 10px 12px;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(30, 58, 138, 0.12), transparent 70%),
+        linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+        #060a14;
+      background-size: 100% 100%, 24px 24px, 24px 24px, 100% 100%;
+      display: flex; justify-content: center; align-items: center;
+    }
     .map-viewport {
       position: relative; width: 100%; aspect-ratio: 16 / 10;
-      background: #060a14; border-radius: 10px; overflow: hidden;
-      border: 1px solid var(--border); cursor: crosshair; user-select: none; touch-action: none;
+      background: #060a14; border-radius: 8px; overflow: hidden;
+      border: 1px solid var(--border-hi); cursor: crosshair; user-select: none; touch-action: none;
     }
+    /* Single / Swipe / Diff viewport fits cleanly above the fold on 1080p */
+    #map-single-wrap {
+      width: min(100%, calc((100vh - 305px) * 1.6));
+      max-height: calc(100vh - 305px);
+      min-height: 260px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    }
+    .side-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%;
+    }
+    @media (max-width: 780px) { .side-grid { grid-template-columns: 1fr; } }
+
     .map-viewport canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
     .map-label {
-      position: absolute; top: 10px; padding: 4px 8px; border-radius: 6px;
-      background: rgba(2, 6, 23, 0.84); border: 1px solid rgba(148, 163, 184, 0.25);
+      position: absolute; top: 8px; padding: 3px 8px; border-radius: 5px;
+      background: rgba(2, 6, 23, 0.86); border: 1px solid rgba(148, 163, 184, 0.25);
       font-size: 11px; font-family: var(--font-mono); font-weight: 600; color: #f1f5f9;
       pointer-events: none; z-index: 6;
     }
-    .map-label.left { left: 10px; }
-    .map-label.right { right: 10px; }
+    .map-label.left { left: 8px; }
+    .map-label.right { right: 8px; }
     .swipe-line {
       position: absolute; top: 0; bottom: 0; width: 2px; background: #38bdf8;
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.8); z-index: 8; cursor: ew-resize;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.85); z-index: 8; cursor: ew-resize;
       transform: translateX(-1px);
     }
     .swipe-handle {
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
       width: 28px; height: 28px; border-radius: 50%;
-      background: #0b1120; border: 2px solid #38bdf8; color: #38bdf8;
+      background: #080d1a; border: 2px solid #38bdf8; color: #38bdf8;
       display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
     }
     .missing-overlay {
       position: absolute; inset: 0; z-index: 9;
-      background: rgba(6, 10, 20, 0.82);
+      background: rgba(6, 10, 20, 0.84);
       display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center;
     }
     .missing-box {
-      background: var(--panel); border: 1px solid var(--border-hi); border-radius: 10px;
+      background: var(--panel); border: 1px solid var(--border-hi); border-radius: 8px;
       padding: 10px 14px; font-family: var(--font-mono); font-size: 11px; color: #cbd5e1;
       max-width: 90%; word-break: break-all;
     }
-    .side-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    @media (max-width: 720px) { .side-grid { grid-template-columns: 1fr; } }
 
-    /* Hover HUD + Colorbar */
-    .hud-row {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-      background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px;
+    /* Integrated Map Footer Strip (Cursor HUD left, Active Colorbar right) */
+    .map-footer {
+      border-top: 1px solid var(--border);
+      background: rgba(8, 13, 26, 0.72);
+      padding: 7px 14px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
     }
     .hud-readout { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); }
     .hud-readout strong { color: #f8fafc; }
-    .colorbar-wrap { display: flex; flex-direction: column; gap: 3px; width: 100%; }
+    .colorbar-wrap { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 320px; max-width: 680px; }
     .colorbar-swatches {
       display: grid; grid-template-columns: repeat(18, minmax(0, 1fr));
-      height: 11px; border-radius: 4px; overflow: hidden; border: 1px solid var(--border-hi);
+      height: 10px; border-radius: 3px; overflow: hidden; border: 1px solid var(--border-hi);
     }
     .colorbar-ticks {
       display: grid; grid-template-columns: repeat(18, minmax(0, 1fr));
       font-family: var(--font-mono); font-size: 9px; color: var(--text-dim); text-align: center;
     }
+    .diff-swatches {
+      display: grid; grid-template-columns: repeat(13, minmax(0, 1fr));
+      height: 10px; border-radius: 3px; overflow: hidden; border: 1px solid var(--border-hi);
+    }
+    .diff-ticks {
+      display: grid; grid-template-columns: repeat(13, minmax(0, 1fr));
+      font-family: var(--font-mono); font-size: 9px; color: var(--text-dim); text-align: center;
+    }
+    .diff-header-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); margin-bottom: 1px;
+    }
     @media (max-width: 640px) {
+      .colorbar-wrap { min-width: 100%; }
       .colorbar-ticks span:nth-child(even) { visibility: hidden; }
     }
 
-    /* KPI Strip + dProg/dt */
-    .bottom-strip {
-      display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 10px;
-    }
-    @media (max-width: 1100px) { .bottom-strip { grid-template-columns: 1fr; } }
-    .kpi-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-    @media (max-width: 760px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    /* Full-Width Compact KPI Row + Single-Line dProg/dt Bar */
+    .kpi-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; width: 100%; }
+    @media (max-width: 820px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     .kpi-card {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-      padding: 8px 10px; display: flex; flex-direction: column; justify-content: space-between;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 9px;
+      padding: 7px 10px; display: flex; flex-direction: column; justify-content: space-between;
     }
     .kpi-lbl { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-mute); }
-    .kpi-val { margin-top: 4px; font-size: 15px; font-weight: 700; font-family: var(--font-mono); }
-    .dprog-card {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px;
-      display: flex; flex-direction: column; gap: 6px;
+    .kpi-val { margin-top: 3px; font-size: 15px; font-weight: 700; font-family: var(--font-mono); }
+
+    .dprog-bar-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 9px;
+      padding: 7px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
     }
-    .dprog-bars { display: grid; gap: 6px; height: 58px; align-items: end; }
+    .dprog-meta { min-width: 170px; }
+    .dprog-bars { flex: 1; display: grid; gap: 6px; height: 42px; align-items: end; min-width: 240px; }
     .dprog-col {
       display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%;
     }
     .dprog-bar { width: 100%; border-radius: 3px 3px 0 0; transition: all 0.15s; }
 
-    /* 4-Panel Compare */
-    .compare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
-    @media (max-width: 900px) { .compare-grid { grid-template-columns: 1fr; } }
-    .obs-banner { max-width: 720px; margin: 0 auto; }
+    /* Clean Multi-Panel Compare View (2x2 and 3x2) */
+    .compare-toolbar {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 12px; margin-bottom: 10px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px;
+    }
+    .compare-grid { display: grid; gap: 10px; width: 100%; }
+    .compare-grid.layout-2x2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .compare-grid.layout-3x2 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (max-width: 1180px) {
+      .compare-grid.layout-3x2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 800px) {
+      .compare-grid.layout-2x2, .compare-grid.layout-3x2 { grid-template-columns: 1fr; }
+    }
+    .panel-hd {
+      padding: 6px 10px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+      background: rgba(15, 23, 42, 0.92);
+    }
+    .panel-canvas-wrap {
+      padding: 6px; background: #060a14; display: flex; justify-content: center;
+    }
+    .compare-grid.layout-2x2 .panel-canvas-wrap .map-viewport {
+      max-height: calc((100vh - 235px) / 2);
+      width: min(100%, calc(((100vh - 235px) / 2) * 1.6));
+      min-height: 190px;
+    }
+    .compare-grid.layout-3x2 .panel-canvas-wrap .map-viewport {
+      max-height: calc((100vh - 235px) / 2);
+      width: min(100%, calc(((100vh - 235px) / 2) * 1.6));
+      min-height: 160px;
+    }
 
     /* Scorecard & Trends */
-    .sc-stack { display: flex; flex-direction: column; gap: 12px; }
-    .sc-top-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 12px; }
+    .sc-stack { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+    .sc-top-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 10px; }
     @media (max-width: 1180px) { .sc-top-grid { grid-template-columns: 1fr; } }
     .table-wrap { overflow-x: auto; max-height: 440px; overflow-y: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
@@ -288,7 +357,7 @@
     tbody tr:hover { background: rgba(56, 189, 248, 0.08); }
     tbody tr.active-row { background: rgba(56, 189, 248, 0.14); }
 
-    .chart-box { position: relative; width: 100%; height: 310px; }
+    .chart-box { position: relative; width: 100%; height: 300px; }
     .chart-box canvas { width: 100%; height: 100%; display: block; }
     .chart-tip {
       position: absolute; pointer-events: none; z-index: 15;
@@ -304,11 +373,10 @@
     }
     .m-chip.active { opacity: 1; background: var(--panel-2); border-color: var(--border-hi); color: #f8fafc; }
 
-    /* Regional Breakdown Grid */
     .region-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 10px 12px; }
     @media (max-width: 1000px) { .region-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .reg-tile {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 9px;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
       padding: 8px 10px; text-align: left; transition: all 0.12s;
     }
     .reg-tile:hover { border-color: var(--border-hi); }
@@ -320,7 +388,7 @@
       display: flex; align-items: center; justify-content: center; padding: 16px;
     }
     .modal-card {
-      background: var(--panel); border: 1px solid var(--border-hi); border-radius: 14px;
+      background: var(--panel); border: 1px solid var(--border-hi); border-radius: 12px;
       width: 100%; max-width: 420px; padding: 16px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
     }
     .kbd-row {
@@ -338,7 +406,7 @@
   <header class="topbar">
     <div class="brand">
       <div class="brand-icon" aria-hidden="true">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/>
           <path d="M8 19v2"/><path d="M12 19v2"/><path d="M16 19v2"/>
         </svg>
@@ -350,7 +418,7 @@
 
     <nav class="nav-tabs" aria-label="Primary Views">
       <button id="tab-map" class="nav-tab active" onclick="setView('map')">Map Viewer</button>
-      <button id="tab-grid" class="nav-tab" onclick="setView('grid')">4-Panel Compare</button>
+      <button id="tab-grid" class="nav-tab" onclick="setView('grid')">Multi-Panel Compare</button>
       <button id="tab-scorecard" class="nav-tab" onclick="setView('scorecard')">Scorecard &amp; Trends</button>
     </nav>
 
@@ -404,19 +472,19 @@
 
   <!-- MAIN WORKSPACE -->
   <main class="workspace">
-    <!-- VIEW 1: MAP VIEWER -->
+    <!-- VIEW 1: SINGLE MAP VIEWER -->
     <section id="view-map" class="map-layout">
-      <!-- Model Sidebar -->
-      <aside class="card sidebar">
-        <div class="card-hd">
+      <!-- Fixed 236px Model Sidebar -->
+      <aside class="sidebar-col card sidebar">
+        <div class="card-hd" style="padding:8px 12px;">
           <span style="font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#94a3b8;">Models</span>
           <span id="sidebar-metric-tag" class="mono" style="font-size:10px;color:#7dd3fc;">ETS @ 0.25"</span>
         </div>
         <div id="model-list"></div>
       </aside>
 
-      <!-- Main Map & KPI Column -->
-      <div style="display:flex;flex-direction:column;gap:10px;min-width:0;">
+      <!-- Main Map + KPIs + dProg/dt Column -->
+      <div class="main-col">
         <div class="card">
           <div class="card-hd">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">
@@ -424,14 +492,18 @@
               <span id="map-subtitle" class="mono" style="font-size:12px;color:#cbd5e1;">Loading...</span>
               <span id="period-status-pill" class="badge badge-live">Verified</span>
             </div>
-            <div class="seg">
-              <button id="mode-swipe" class="seg-btn" onclick="setMapMode('swipe')">Swipe</button>
-              <button id="mode-side" class="seg-btn" onclick="setMapMode('side')">Side-by-Side</button>
-              <button id="mode-diff" class="seg-btn" onclick="setMapMode('diff')">Bias / Diff</button>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button id="btn-map-zoom" class="pill-toggle" onclick="toggleZoomRegion()" title="Zoom to Region [Z]">Zoom Region (Z)</button>
+              <div class="seg">
+                <button id="mode-swipe" class="seg-btn" onclick="setMapMode('swipe')">Swipe Compare</button>
+                <button id="mode-side" class="seg-btn" onclick="setMapMode('side')">Side-by-Side</button>
+                <button id="mode-diff" class="seg-btn" onclick="setMapMode('diff')">Bias / Diff</button>
+              </div>
             </div>
           </div>
 
-          <div class="map-stage-wrap">
+          <!-- Framed Map Stage -->
+          <div class="map-stage-outer">
             <!-- Single / Swipe / Diff Canvas -->
             <div id="map-single-wrap" class="map-viewport">
               <canvas id="canvas-base"></canvas>
@@ -445,7 +517,7 @@
               </div>
             </div>
 
-            <!-- Side-by-Side Canvases -->
+            <!-- Side-by-Side Equal-Width Canvases -->
             <div id="map-side-wrap" class="side-grid hidden">
               <div class="map-viewport" data-side="1">
                 <canvas id="canvas-side-model"></canvas>
@@ -458,60 +530,64 @@
                 <div id="side-label-obs" class="map-label left">Stage IV Observed</div>
               </div>
             </div>
+          </div>
 
-            <!-- Cursor HUD + 18-Bin WPC Colorbar -->
-            <div class="hud-row">
-              <div id="cursor-hud" class="hud-readout">Hover map to inspect Lat/Lon, Forecast, Stage IV &amp; Diff</div>
-              <div id="colorbar-container" class="colorbar-wrap"></div>
-            </div>
+          <!-- Integrated Map Footer: Cursor HUD + Active Colorbar -->
+          <div class="map-footer">
+            <div id="cursor-hud" class="hud-readout">Hover map to inspect Lat/Lon, Forecast, Stage IV &amp; Diff</div>
+            <div id="colorbar-container" class="colorbar-wrap"></div>
           </div>
         </div>
 
-        <!-- KPI Cards + dProg/dt Bar -->
-        <div class="bottom-strip">
-          <div id="kpi-strip" class="kpi-grid"></div>
-          <div class="dprog-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-              <span style="font-size:11px;font-weight:700;color:#e2e8f0;">dProg/dt Convergence (ETS)</span>
-              <span id="dprog-subtitle" class="mono" style="font-size:10px;color:#94a3b8;">WPC · CONUS</span>
-            </div>
-            <div id="dprog-bars" class="dprog-bars"></div>
+        <!-- Full-Width 6-Card KPI Row -->
+        <div id="kpi-strip" class="kpi-grid"></div>
+
+        <!-- Compact Single-Line dProg/dt Convergence Bar -->
+        <div class="dprog-bar-card">
+          <div class="dprog-meta">
+            <div style="font-size:11px;font-weight:700;color:#e2e8f0;">dProg/dt Convergence (ETS)</div>
+            <div id="dprog-subtitle" class="mono" style="font-size:10px;color:#94a3b8;">WPC · CONUS</div>
           </div>
+          <div id="dprog-bars" class="dprog-bars"></div>
         </div>
       </div>
     </section>
 
-    <!-- VIEW 2: 4-PANEL COMPARE -->
+    <!-- VIEW 2: MULTI-PANEL COMPARE (Clean 2x2 or 3x2) -->
     <section id="view-grid" class="hidden">
-      <div class="card obs-banner">
-        <div class="card-hd">
-          <div>
-            <strong style="font-size:13px;">Stage IV Observed Reference</strong>
-            <div id="grid-subtitle" class="mono" style="font-size:11px;color:#94a3b8;">24-hr QPF</div>
+      <div class="compare-toolbar">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div class="ctrl-group">
+            <span class="ctrl-label">Layout</span>
+            <div class="seg">
+              <button id="grid-layout-4" class="seg-btn" onclick="setGridLayout(4)">2×2 (4-Panel)</button>
+              <button id="grid-layout-6" class="seg-btn" onclick="setGridLayout(6)">3×2 (6-Panel)</button>
+            </div>
           </div>
-          <span id="grid-obs-max" class="badge badge-live">Max: —</span>
-        </div>
-        <div style="padding:10px;">
-          <div class="map-viewport" data-grid-panel="obs">
-            <canvas id="grid-canvas-obs"></canvas>
-            <canvas id="grid-borders-obs" style="pointer-events:none;"></canvas>
-            <div id="grid-val-obs" class="map-label right hidden" style="top:auto;bottom:10px;"></div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">Display</span>
+            <div class="seg">
+              <button id="grid-mode-qpf" class="seg-btn" onclick="setGridDisplayMode('qpf')">QPF</button>
+              <button id="grid-mode-diff" class="seg-btn" onclick="setGridDisplayMode('diff')">Bias / Diff</button>
+            </div>
           </div>
+          <button id="btn-grid-zoom" class="pill-toggle" onclick="toggleZoomRegion()" title="Zoom to Region [Z]">Zoom Region</button>
+          <span id="grid-subtitle" class="mono" style="font-size:11px;color:#94a3b8;">24-hr QPF</span>
         </div>
+
+        <div id="grid-colorbar-container" class="colorbar-wrap" style="max-width:560px;"></div>
       </div>
 
-      <div class="compare-grid">
-        <div id="grid-panel-0" class="card"></div>
-        <div id="grid-panel-1" class="card"></div>
-        <div id="grid-panel-2" class="card"></div>
-        <div id="grid-panel-3" class="card"></div>
+      <div id="grid-cursor-hud" class="hud-readout" style="margin-bottom:8px;padding:0 4px;">
+        Hover any panel for synced crosshairs &amp; multi-panel values
       </div>
+
+      <div id="compare-grid-container" class="compare-grid layout-2x2"></div>
     </section>
 
     <!-- VIEW 3: SCORECARD & TRENDS -->
     <section id="view-scorecard" class="sc-stack hidden">
-      <!-- Timeframe Bar -->
-      <div class="card" style="padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+      <div class="card" style="padding:9px 12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <span class="ctrl-label">Window</span>
           <div id="window-pills" class="seg"></div>
@@ -519,7 +595,6 @@
         <div id="scorecard-meta" class="mono" style="font-size:11px;color:#94a3b8;">Pooled contingency verification</div>
       </div>
 
-      <!-- Ranked Scorecard Table + ETS vs Freq Bias Scatter -->
       <div class="sc-top-grid">
         <div class="card">
           <div class="card-hd">
@@ -557,7 +632,7 @@
               <div style="font-size:11px;color:#94a3b8;">Dashed line = ideal Freq Bias (1.00) · Hover points</div>
             </div>
           </div>
-          <div class="chart-box" style="flex:1;min-height:330px;padding:8px;">
+          <div class="chart-box" style="flex:1;min-height:320px;padding:8px;">
             <canvas id="canvas-scatter"></canvas>
             <div id="scatter-tooltip" class="chart-tip hidden"></div>
           </div>
@@ -646,10 +721,9 @@
 
   <script>
     // =========================================================================
-    // 1. CONSTANTS, OFFICIAL 18-BIN WPC COLOR CURVE, MODELS & WPC REGIONS
+    // 1. CONSTANTS, 18-BIN WPC SCALE, STEPPED DIVERGING DIFF PALETTES, REGIONS
     // =========================================================================
-    const GRID_W = 640;
-    const GRID_H = 400;
+    const GRID_W = 640, GRID_H = 400;
     const LON_MIN = -126.0, LON_MAX = -66.0;
     const LAT_MIN = 23.0, LAT_MAX = 50.0;
     const NON_CONUS_FIPS = new Set(['02', '15', '60', '66', '69', '72', '78']);
@@ -665,6 +739,12 @@
       { day: 7, label: 'Day 7', fhr: 'F156–180' },
     ];
 
+    function hexToRgb(hex) {
+      const n = parseInt(hex.slice(1), 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+
+    // Official 18-Bin WPC Color Curve
     const WPC_SCALE = [
       { min: 0.01, label: '0.01', hex: '#a6f28f' },
       { min: 0.10, label: '0.10', hex: '#3dba3d' },
@@ -685,10 +765,41 @@
       { min: 15.00, label: '15',  hex: '#ffff33' },
       { min: 20.00, label: '20+', hex: '#f7b3bd' },
     ];
-    const WPC_RGBA = WPC_SCALE.map(s => {
-      const n = parseInt(s.hex.slice(1), 16);
-      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-    });
+    const WPC_RGBA = WPC_SCALE.map(s => hexToRgb(s.hex));
+
+    // Upgraded Meteorological Stepped Diverging Bias/Diff Palettes (Fcst - Obs)
+    const DIFF_BINS = [
+      { label: '-4"',    dryIdx: 5 },
+      { label: '-2"',    dryIdx: 4 },
+      { label: '-1"',    dryIdx: 3 },
+      { label: '-0.5"',  dryIdx: 2 },
+      { label: '-0.25"', dryIdx: 1 },
+      { label: '-0.05"', dryIdx: 0 },
+      { label: '0',      neutral: true },
+      { label: '+0.05"', wetIdx: 0 },
+      { label: '+0.25"', wetIdx: 1 },
+      { label: '+0.5"',  wetIdx: 2 },
+      { label: '+1"',    wetIdx: 3 },
+      { label: '+2"',    wetIdx: 4 },
+      { label: '+4"',    wetIdx: 5 },
+    ];
+    const DIFF_PALETTES = {
+      brown_teal: {
+        label: 'Brown–Teal',
+        dryHex: ['#c8a46b', '#e6a94a', '#e67e22', '#d3461c', '#a61c1c', '#6e0f1a'],
+        wetHex: ['#5ec9b6', '#1fb6c9', '#0ea5e9', '#2563eb', '#4f46e5', '#9333ea'],
+      },
+      red_blue: {
+        label: 'Red–Blue',
+        dryHex: ['#fca5a5', '#f87171', '#ef4444', '#dc2626', '#991b1b', '#670d16'],
+        wetHex: ['#93c5fd', '#60a5fa', '#3b82f6', '#2563eb', '#1d4ed8', '#312e81'],
+      },
+    };
+    const DIFF_PALETTES_RGB = Object.fromEntries(
+      Object.entries(DIFF_PALETTES).map(([k, p]) => [
+        k, { dry: p.dryHex.map(hexToRgb), wet: p.wetHex.map(hexToRgb) }
+      ])
+    );
 
     const DEFAULT_MODELS = [
       { id: 'wpc',      label: 'WPC',           group: 'Official', max_lead: 7, color: '#38bdf8', skill: 0.93, bias: 1.01 },
@@ -765,11 +876,17 @@
       zoomRegion: false,
       modelId: 'wpc',
       mapMode: 'swipe',
+      diffPalette: 'brown_teal',
       swipePos: 0.5,
       looping: false,
       loopTimer: null,
 
+      // Multi-Panel Compare State (2x2 = 4 panels, 3x2 = 6 panels)
+      gridLayout: 4,
+      gridDisplayMode: 'qpf', // 'qpf' | 'diff'
       gridSlots: [],
+
+      // Scorecard & Trends State
       scoreWindow: '30d',
       sortKey: 'ets',
       sortAsc: false,
@@ -795,12 +912,12 @@
     const renderOffCtx = renderOffCanvas.getContext('2d');
 
     let conusMask = null;
-    let usStatePolys = null; // Array of rings in [lon, lat]
+    let usStatePolys = null;
     let activeFcstGrid = null;
     let activeObsGrid = null;
     let activeStormMetrics = null;
     let gridObsData = null;
-    let gridSlotData = [null, null, null, null];
+    let gridSlotData = [];
 
     let scatterPointsMeta = [];
     let decaySeriesMeta = null;
@@ -865,28 +982,21 @@
       const reg = getActiveRegion();
       let lonMin = 999, lonMax = -999, latMin = 999, latMax = -999;
       reg.boxes.forEach(([w, e, s, n]) => {
-        if (w < lonMin) lonMin = w;
-        if (e > lonMax) lonMax = e;
-        if (s < latMin) latMin = s;
-        if (n > latMax) latMax = n;
+        if (w < lonMin) lonMin = w; if (e > lonMax) lonMax = e;
+        if (s < latMin) latMin = s; if (n > latMax) latMax = n;
       });
       const padLon = Math.max(1.2, (lonMax - lonMin) * 0.08);
       const padLat = Math.max(0.8, (latMax - latMin) * 0.08);
-      lonMin = Math.max(LON_MIN, lonMin - padLon);
-      lonMax = Math.min(LON_MAX, lonMax + padLon);
-      latMin = Math.max(LAT_MIN, latMin - padLat);
-      latMax = Math.min(LAT_MAX, latMax + padLat);
+      lonMin = Math.max(LON_MIN, lonMin - padLon); lonMax = Math.min(LON_MAX, lonMax + padLon);
+      latMin = Math.max(LAT_MIN, latMin - padLat); latMax = Math.min(LAT_MAX, latMax + padLat);
 
-      // Preserve 16:10 aspect ratio to prevent geographic stretching
       const targetRatio = (LON_MAX - LON_MIN) / (LAT_MAX - LAT_MIN);
       let spanLon = lonMax - lonMin, spanLat = latMax - latMin;
       if (spanLon / spanLat > targetRatio) {
-        const wantLat = spanLon / targetRatio;
-        const cLat = (latMin + latMax) / 2;
+        const wantLat = spanLon / targetRatio, cLat = (latMin + latMax) / 2;
         latMin = cLat - wantLat / 2; latMax = cLat + wantLat / 2;
       } else {
-        const wantLon = spanLat * targetRatio;
-        const cLon = (lonMin + lonMax) / 2;
+        const wantLon = spanLat * targetRatio, cLon = (lonMin + lonMax) / 2;
         lonMin = cLon - wantLon / 2; lonMax = cLon + wantLon / 2;
       }
       return { lonMin, lonMax, latMin, latMax };
@@ -916,10 +1026,7 @@
       ];
       let topo = null;
       for (const u of urls) {
-        try {
-          const r = await fetch(u);
-          if (r.ok) { topo = await r.json(); break; }
-        } catch (_) {}
+        try { const r = await fetch(u); if (r.ok) { topo = await r.json(); break; } } catch (_) {}
       }
       if (!topo || typeof topojson === 'undefined') return;
 
@@ -930,9 +1037,7 @@
       const mctx = maskCanvas.getContext('2d', { willReadFrequently: true });
       mctx.fillStyle = '#000'; mctx.fillRect(0, 0, GRID_W, GRID_H);
       mctx.fillStyle = '#fff';
-
-      const sx = (GRID_W - 1) / (LON_MAX - LON_MIN);
-      const sy = (GRID_H - 1) / (LAT_MAX - LAT_MIN);
+      const sx = (GRID_W - 1) / (LON_MAX - LON_MIN), sy = (GRID_H - 1) / (LAT_MAX - LAT_MIN);
 
       fc.features.forEach(feat => {
         const fips = String(feat.id || '').padStart(2, '0');
@@ -945,10 +1050,8 @@
           mctx.beginPath();
           rings.forEach(ring => {
             ring.forEach(([lon, lat], i) => {
-              const px = (lon - LON_MIN) * sx;
-              const py = (LAT_MAX - lat) * sy;
-              if (i === 0) mctx.moveTo(px, py);
-              else mctx.lineTo(px, py);
+              const px = (lon - LON_MIN) * sx, py = (LAT_MAX - lat) * sy;
+              if (i === 0) mctx.moveTo(px, py); else mctx.lineTo(px, py);
             });
             mctx.closePath();
           });
@@ -1029,7 +1132,7 @@
         state.trendModels = state.models.slice(0, 6).map(m => m.id);
         state.scoreWindow = Object.keys(state.scoresByRegion['conus']).length > 1 ? '30d' : 'single';
         loadLiveConusMask();
-      } catch (err) {
+      } catch (_) {
         initDemoArchive();
       }
       populateRegionSelector();
@@ -1046,12 +1149,10 @@
 
       const now = new Date();
       const baseUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 12, 0, 0);
-      const verified = [];
-      const upcoming = [];
+      const verified = [], upcoming = [];
       const allScores = {};
       state.regions.forEach(r => { allScores[r.id] = {}; });
 
-      // 30 days of verified 12Z-12Z & 00Z-00Z periods + 3 upcoming forecast-only periods
       for (let d = 0; d < 30; d++) {
         for (const hr of [12, 0]) {
           const dt = new Date(baseUtc - d * 86400000 - (hr === 0 ? 12 * 3600000 : 0));
@@ -1068,7 +1169,6 @@
             has_stage4: true, available: avail,
           });
 
-          // Generate realistic pooled contingency counts per region
           state.regions.forEach((reg, rIdx) => {
             const pObj = {};
             const nPts = reg.id === 'conus' ? 130000 : reg.id === 'east' ? 78000 : reg.id === 'west' ? 50000 : 18000;
@@ -1087,8 +1187,7 @@
                   const fcstPts = Math.max(5, Math.round(obsPts * fbias));
                   const pod = Math.max(0.06, Math.min(0.92, baseSkill * Math.pow(0.86, tIdx) * (0.88 + rng() * 0.22)));
                   const h = Math.min(obsPts, fcstPts, Math.round(obsPts * pod));
-                  const miss = obsPts - h;
-                  const fa = Math.max(0, fcstPts - h);
+                  const miss = obsPts - h, fa = Math.max(0, fcstPts - h);
                   const hRand = ((h + miss) * (h + fa)) / nPts;
                   const denom = h + miss + fa - hRand;
                   const ets = denom > 0 ? (h - hRand) / denom : null;
@@ -1245,7 +1344,6 @@
       if (!period || !period.available || !Array.isArray(period.available[modelId])) return [];
       return period.available[modelId].slice().sort((a, b) => a - b);
     }
-
     function formatLeadRange(startLead, accumDays = state.accumDays) {
       return accumDays <= 1 ? `D${startLead}` : `D${startLead}–${startLead + accumDays - 1}`;
     }
@@ -1307,6 +1405,15 @@
       return { ok: true, url: res.map(r => r.url).join(' + '), data: sum };
     }
 
+    function computeDiffGrid(fcst, obs) {
+      if (!fcst || !obs) return null;
+      const diff = new Float32Array(GRID_W * GRID_H);
+      for (let i = 0; i < diff.length; i++) {
+        diff[i] = (Number.isFinite(fcst[i]) && Number.isFinite(obs[i])) ? fcst[i] - obs[i] : NaN;
+      }
+      return diff;
+    }
+
     // Fast client-side CONUS/Region-land-masked verification for 48h / 72h Storm Totals
     function computeClientVerification(fcst, obs, regionId = state.region) {
       if (!fcst || !obs) return null;
@@ -1333,8 +1440,7 @@
             }
             if (!inside) continue;
           }
-          valid[idx] = 1;
-          nPts++;
+          valid[idx] = 1; nPts++;
           const d = f - o;
           sumAbs += Math.abs(d); sumDiff += d; sumSq += d * d;
           if (f > maxFcst) maxFcst = f;
@@ -1357,8 +1463,7 @@
         sat[(y1 + 1) * satW + (x1 + 1)] - sat[y0 * satW + (x1 + 1)] - sat[(y1 + 1) * satW + x0] + sat[y0 * satW + x0];
 
       const satV = buildSat(valid);
-      const fBin = new Uint8Array(GRID_W * GRID_H);
-      const oBin = new Uint8Array(GRID_W * GRID_H);
+      const fBin = new Uint8Array(GRID_W * GRID_H), oBin = new Uint8Array(GRID_W * GRID_H);
       const thresholds = {};
 
       for (const tStr of THRESHOLDS) {
@@ -1412,7 +1517,7 @@
     }
 
     // =========================================================================
-    // 7. CANVAS RENDERING (WPC COLOR CURVE, DIFF, BORDERS, REGION ZOOM)
+    // 7. CANVAS RENDERING (18-BIN WPC, STEPPED DIVERGING DIFF, BORDERS, ZOOM)
     // =========================================================================
     function setupHiDPICanvas(canvas) {
       const rect = canvas.getBoundingClientRect();
@@ -1436,11 +1541,20 @@
       return WPC_RGBA[0];
     }
 
+    // Stepped meteorological diverging color lookup (Fcst - Obs)
     function diffToRgba(d) {
-      if (!Number.isFinite(d) || Math.abs(d) < 0.05) return null;
-      const mag = Math.min(1, Math.abs(d) / 2.0);
-      const a = Math.round(110 + mag * 135);
-      return d > 0 ? [56, 189, 248, a] : [249, 115, 22, a];
+      if (!Number.isFinite(d)) return null;
+      const ad = Math.abs(d);
+      if (ad < 0.05) return null; // Clean transparent deadband
+      let idx = 0;
+      if (ad >= 4.0) idx = 5;
+      else if (ad >= 2.0) idx = 4;
+      else if (ad >= 1.0) idx = 3;
+      else if (ad >= 0.5) idx = 2;
+      else if (ad >= 0.25) idx = 1;
+      const pal = DIFF_PALETTES_RGB[state.diffPalette] || DIFF_PALETTES_RGB.brown_teal;
+      const rgb = d > 0 ? pal.wet[idx] : pal.dry[idx];
+      return [rgb[0], rgb[1], rgb[2], 232];
     }
 
     function renderGridToCanvas(canvas, gridData, isDiff = false) {
@@ -1478,9 +1592,8 @@
       ctx.clearRect(0, 0, w, h);
       const vb = getViewportBounds();
 
-      // State outlines
       if (usStatePolys) {
-        ctx.strokeStyle = 'rgba(226, 232, 240, 0.34)';
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.36)';
         ctx.lineWidth = 0.85;
         ctx.beginPath();
         for (let p = 0; p < usStatePolys.length; p++) {
@@ -1496,7 +1609,6 @@
         ctx.stroke();
       }
 
-      // Non-CONUS Region Dimming & Glowing Cyan Dashed Outline
       if (state.region !== 'conus') {
         const reg = getActiveRegion();
         ctx.save();
@@ -1521,23 +1633,8 @@
           ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
         });
         ctx.restore();
-
-        // Region Label Pill
-        const [lx, ly] = lonLatToCanvas(reg.boxes[0][0], reg.boxes[0][3], w, h, vb);
-        const pillX = Math.max(8, Math.min(w - 130, lx + 6));
-        const pillY = Math.max(36, Math.min(h - 26, ly + 6));
-        ctx.font = '700 10px "JetBrains Mono", monospace';
-        const tw = ctx.measureText(reg.short).width + 12;
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.88)';
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
-        ctx.lineWidth = 1;
-        ctx.fillRect(pillX, pillY, tw, 18);
-        ctx.strokeRect(pillX, pillY, tw, 18);
-        ctx.fillStyle = '#7dd3fc';
-        ctx.fillText(reg.short, pillX + 6, pillY + 12);
       }
 
-      // Synced Crosshair
       if (state.hoverLatLon) {
         const [cx, cy] = lonLatToCanvas(state.hoverLatLon.lon, state.hoverLatLon.lat, w, h, vb);
         if (cx >= 0 && cx <= w && cy >= 0 && cy <= h) {
@@ -1551,30 +1648,41 @@
       }
     }
 
-    function renderColorbar() {
-      const el = document.getElementById('colorbar-container');
-      if (!el) return;
-      if (state.mapMode === 'diff' && getCurrentPeriod()?.has_stage4) {
-        el.innerHTML = `
-          <div style="display:flex;align-items:center;justify-content:space-between;font-family:var(--font-mono);font-size:10px;color:#94a3b8;">
-            <span style="color:#fb923c;">◀ Dry Bias (−2.0")</span>
-            <span>Forecast − Stage IV (inches)</span>
-            <span style="color:#38bdf8;">Wet Bias (+2.0") ▶</span>
+    function buildColorbarHtml(isDiff) {
+      if (isDiff) {
+        const pal = DIFF_PALETTES[state.diffPalette] || DIFF_PALETTES.brown_teal;
+        const swatches = DIFF_BINS.map(b => {
+          if (b.neutral) return `<div style="background:#0f172a;border-left:1px solid #334155;border-right:1px solid #334155;" title="±0.05&quot; Neutral"></div>`;
+          const hex = b.dryIdx !== undefined ? pal.dryHex[b.dryIdx] : pal.wetHex[b.wetIdx];
+          return `<div style="background:${hex}" title="${b.label}"></div>`;
+        }).join('');
+        return `
+          <div class="diff-header-row">
+            <span style="color:${pal.dryHex[2]};font-weight:600;">◀ Dry Bias (Under)</span>
+            <span style="display:inline-flex;align-items:center;gap:4px;">
+              <button class="seg-btn ${state.diffPalette === 'brown_teal' ? 'active' : ''}" style="padding:1px 6px;font-size:9px;" onclick="setDiffPalette('brown_teal')">Brown–Teal</button>
+              <button class="seg-btn ${state.diffPalette === 'red_blue' ? 'active' : ''}" style="padding:1px 6px;font-size:9px;" onclick="setDiffPalette('red_blue')">Red–Blue</button>
+            </span>
+            <span style="color:${pal.wetHex[2]};font-weight:600;">Wet Bias (Over) ▶</span>
           </div>
-          <div style="height:10px;border-radius:4px;border:1px solid #334155;background:linear-gradient(90deg,#f97316 0%,#0b1120 50%,#38bdf8 100%);"></div>`;
-        return;
+          <div class="diff-swatches">${swatches}</div>
+          <div class="diff-ticks">${DIFF_BINS.map(b => `<span>${b.label}</span>`).join('')}</div>`;
       }
-      el.innerHTML = `
+      return `
         <div class="colorbar-swatches">${WPC_SCALE.map(s => `<div style="background:${s.hex}" title="≥ ${s.label}&quot;"></div>`).join('')}</div>
         <div class="colorbar-ticks">${WPC_SCALE.map(s => `<span>${s.label}</span>`).join('')}</div>`;
+    }
+
+    function renderColorbar() {
+      const el = document.getElementById('colorbar-container');
+      if (el) el.innerHTML = buildColorbarHtml(state.mapMode === 'diff' && !!getCurrentPeriod()?.has_stage4);
     }
 
     // =========================================================================
     // 8. SELECTION & TOP CONTROLS RENDERING
     // =========================================================================
     function getFilteredPeriods() {
-      if (state.shiftFilter === 'ALL') return state.periods;
-      return state.periods.filter(p => p.shift === state.shiftFilter);
+      return state.shiftFilter === 'ALL' ? state.periods : state.periods.filter(p => p.shift === state.shiftFilter);
     }
     function getCurrentPeriod() {
       return state.periods.find(p => p.id === state.periodId) || getFilteredPeriods()[0] || state.periods[0];
@@ -1596,20 +1704,27 @@
       }
       if (leads.length && !leads.includes(state.lead)) state.lead = leads[0];
 
+      // Initialize 6 slots cleanly: Slot 0 = Stage IV (Observed), Slots 1..5 = WPC, GFS, ECMWF, NBM, AIFS
       const availModels = state.models.filter(m => getAvailableLeadStarts(period, m.id, effAccum).length > 0);
-      if (availModels.length) {
-        if (state.gridSlots.length !== 4) {
-          state.gridSlots = [0, 1, 2, 3].map(i => {
-            const m = availModels[i % availModels.length];
-            return { modelId: m.id, lead: getAvailableLeadStarts(period, m.id, effAccum)[0] || 1 };
-          });
-        } else {
-          state.gridSlots.forEach((slot, i) => {
-            let ml = getAvailableLeadStarts(period, slot.modelId, effAccum);
-            if (!ml.length) { slot.modelId = availModels[i % availModels.length].id; ml = getAvailableLeadStarts(period, slot.modelId, effAccum); }
-            if (ml.length && !ml.includes(slot.lead)) slot.lead = ml[0];
-          });
-        }
+      const defaultOrder = ['stage4', 'wpc', 'gfs', 'ecmwf', 'nbm', 'aifs'];
+      if (state.gridSlots.length !== 6) {
+        state.gridSlots = defaultOrder.map((prefId, i) => {
+          if (prefId === 'stage4') return { modelId: 'stage4', lead: 1 };
+          const chosen = state.modelMap[prefId] && getAvailableLeadStarts(period, prefId, effAccum).length
+            ? prefId
+            : (availModels[(i - 1) % Math.max(1, availModels.length)]?.id || state.models[0].id);
+          return { modelId: chosen, lead: getAvailableLeadStarts(period, chosen, effAccum)[0] || 1 };
+        });
+      } else {
+        state.gridSlots.forEach((slot, i) => {
+          if (slot.modelId === 'stage4') return;
+          let ml = getAvailableLeadStarts(period, slot.modelId, effAccum);
+          if (!ml.length && availModels.length) {
+            slot.modelId = availModels[i % availModels.length].id;
+            ml = getAvailableLeadStarts(period, slot.modelId, effAccum);
+          }
+          if (ml.length && !ml.includes(slot.lead)) slot.lead = ml[0];
+        });
       }
     }
 
@@ -1628,8 +1743,7 @@
 
     function populateRegionSelector() {
       const sel = document.getElementById('region-select');
-      const groups = ['National', 'Grouped', 'WPC Regions'];
-      sel.innerHTML = groups.map(g => {
+      sel.innerHTML = ['National', 'Grouped', 'WPC Regions'].map(g => {
         const list = state.regions.filter(r => r.group === g);
         return `<optgroup label="${g}">${list.map(r => `<option value="${r.id}">${r.label}</option>`).join('')}</optgroup>`;
       }).join('');
@@ -1668,9 +1782,13 @@
       }).join('');
 
       document.getElementById('region-select').value = state.region;
-      const zoomBtn = document.getElementById('btn-zoom');
-      zoomBtn.disabled = state.region === 'conus';
-      zoomBtn.classList.toggle('active', state.zoomRegion && state.region !== 'conus');
+      const isZoomable = state.region !== 'conus';
+      ['btn-zoom', 'btn-map-zoom', 'btn-grid-zoom'].forEach(id => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        b.disabled = !isZoomable;
+        b.classList.toggle('active', state.zoomRegion && isZoomable);
+      });
 
       document.getElementById('thresh-pills').innerHTML = THRESHOLDS.map(t =>
         `<button class="seg-btn ${state.thresh === t ? 'active' : ''}" onclick="setThresh('${t}')">${t}"</button>`
@@ -1683,7 +1801,7 @@
     }
 
     // =========================================================================
-    // 9. MAP VIEWER & SIDEBAR
+    // 9. SINGLE MAP VIEWER & SIDEBAR
     // =========================================================================
     function getScoreObj(periodId, modelId, lead, regionId = state.region) {
       return state.scoresByRegion[regionId]?.[periodId]?.[modelId]?.[String(lead)] || null;
@@ -1765,7 +1883,7 @@
 
       const pill = document.getElementById('period-status-pill');
       pill.className = hasObs ? 'badge badge-live' : 'badge badge-demo';
-      pill.textContent = hasObs ? (state.accumDays > 1 ? `Verified (${state.accumDays * 24}h Live)` : 'Verified vs Stage IV') : 'Forecast Only';
+      pill.textContent = hasObs ? (state.accumDays > 1 ? `Verified (${state.accumDays * 24}h)` : 'Verified') : 'Forecast Only';
 
       ['swipe', 'side', 'diff'].forEach(mode => {
         const b = document.getElementById(`mode-${mode}`);
@@ -1827,13 +1945,7 @@
           lRight.textContent = state.accumDays > 1 ? `Stage IV (${state.accumDays * 24}h Sum)` : 'Stage IV Observed';
           updateSwipeClip();
         } else {
-          const diff = (activeFcstGrid && activeObsGrid) ? new Float32Array(GRID_W * GRID_H) : null;
-          if (diff) {
-            for (let i = 0; i < diff.length; i++) {
-              diff[i] = (Number.isFinite(activeFcstGrid[i]) && Number.isFinite(activeObsGrid[i])) ? activeFcstGrid[i] - activeObsGrid[i] : NaN;
-            }
-          }
-          renderGridToCanvas(baseC, diff, true);
+          renderGridToCanvas(baseC, computeDiffGrid(activeFcstGrid, activeObsGrid), true);
           ovC.classList.add('hidden'); div.classList.add('hidden'); lRight.classList.add('hidden');
           lLeft.textContent = `${m.label} − Stage IV (${state.accumDays * 24}h Bias / Diff)`;
         }
@@ -1883,7 +1995,7 @@
           ? (state.accumDays === 1 ? getScoreObj(period.id, m.id, d) : stormMetricsCache.get(`${period.id}_${state.accumDays}_${m.id}_${d}_${state.region}`))
           : null;
         const ets = scD?.thresholds?.[state.thresh]?.ets;
-        const hPct = ets != null ? Math.max(12, Math.min(100, Math.round(ets * 125))) : 10;
+        const hPct = ets != null ? Math.max(14, Math.min(100, Math.round(ets * 125))) : 12;
         html += `
           <button class="dprog-col" ${avail ? `onclick="setLead(${d})"` : 'disabled'}>
             <span class="mono" style="font-size:9px;margin-bottom:2px;color:${active ? '#38bdf8' : '#94a3b8'};font-weight:${active ? 700 : 400};">${ets != null ? ets.toFixed(2) : '—'}</span>
@@ -1906,11 +2018,11 @@
       const fv = (inBounds && activeFcstGrid) ? activeFcstGrid[idx] : NaN;
       const ov = (inBounds && activeObsGrid) ? activeObsGrid[idx] : NaN;
       const dv = (Number.isFinite(fv) && Number.isFinite(ov)) ? fv - ov : NaN;
-      hud.innerHTML = `<strong>${lat.toFixed(2)}°N, ${Math.abs(lon).toFixed(2)}°W</strong> · Fcst: <strong>${fmtNum(fv, 2, '"')}</strong> · Stage IV: <strong>${fmtNum(ov, 2, '"')}</strong> · Diff: <strong style="color:${Number.isFinite(dv) ? (dv >= 0 ? '#38bdf8' : '#fb923c') : '#94a3b8'}">${Number.isFinite(dv) ? (dv >= 0 ? '+' : '') + dv.toFixed(2) + '"' : '—'}</strong>`;
+      hud.innerHTML = `<strong>${lat.toFixed(2)}°N, ${Math.abs(lon).toFixed(2)}°W</strong> · Fcst: <strong>${fmtNum(fv, 2, '"')}</strong> · Stage IV: <strong>${fmtNum(ov, 2, '"')}</strong> · Diff: <strong style="color:${Number.isFinite(dv) ? (dv >= 0 ? '#38bdf8' : '#e67e22') : '#94a3b8'}">${Number.isFinite(dv) ? (dv >= 0 ? '+' : '') + dv.toFixed(2) + '"' : '—'}</strong>`;
     }
 
     // =========================================================================
-    // 10. 4-PANEL COMPARE VIEW
+    // 10. CLEAN MULTI-PANEL COMPARE VIEW (2x2 & 3x2, QPF & BIAS/DIFF)
     // =========================================================================
     async function renderGridView() {
       const seq = ++state.renderSeq;
@@ -1919,91 +2031,138 @@
       const reg = getActiveRegion();
       const consec = getConsecutivePeriods(period, state.accumDays);
       const hasObs = consec.ok && consec.periods.every(p => p.has_stage4);
-      document.getElementById('grid-subtitle').textContent = `${state.accumDays * 24}-hr QPF · Valid ${getPeriodDate(period)} (${period.shift}) · ${reg.label}`;
+      const nPanels = state.gridLayout;
+      const isDiffMode = state.gridDisplayMode === 'diff' && hasObs;
 
+      document.getElementById('grid-layout-4').classList.toggle('active', nPanels === 4);
+      document.getElementById('grid-layout-6').classList.toggle('active', nPanels === 6);
+      document.getElementById('grid-mode-qpf').classList.toggle('active', !isDiffMode);
+      const diffBtn = document.getElementById('grid-mode-diff');
+      diffBtn.disabled = !hasObs;
+      diffBtn.classList.toggle('active', isDiffMode);
+
+      document.getElementById('grid-subtitle').textContent = `${state.accumDays * 24}h · Valid ${getPeriodDate(period)} (${period.shift}) · ${reg.short}`;
+      document.getElementById('grid-colorbar-container').innerHTML = buildColorbarHtml(isDiffMode);
+
+      const container = document.getElementById('compare-grid-container');
+      container.className = `compare-grid ${nPanels === 6 ? 'layout-3x2' : 'layout-2x2'}`;
+
+      const activeSlots = state.gridSlots.slice(0, nPanels);
       const [obsRes, ...slotRes] = await Promise.all([
         hasObs ? getStormGridData(period, 'stage4', 1, state.accumDays) : Promise.resolve({ ok: false, data: null }),
-        ...state.gridSlots.map(s => getStormGridData(period, s.modelId, s.lead, state.accumDays)),
+        ...activeSlots.map(s =>
+          s.modelId === 'stage4'
+            ? (hasObs ? getStormGridData(period, 'stage4', 1, state.accumDays) : Promise.resolve({ ok: false, data: null }))
+            : getStormGridData(period, s.modelId, s.lead, state.accumDays)
+        ),
       ]);
       if (seq !== state.renderSeq) return;
 
       gridObsData = obsRes.data;
       gridSlotData = slotRes.map(r => r.data);
 
-      let obsMax = 0;
-      if (gridObsData) for (let i = 0; i < gridObsData.length; i++) if (gridObsData[i] > obsMax) obsMax = gridObsData[i];
-      document.getElementById('grid-obs-max').textContent = gridObsData ? `Max: ${obsMax.toFixed(2)}"` : 'Pending Obs';
-      renderGridToCanvas(document.getElementById('grid-canvas-obs'), gridObsData, false);
-      renderBordersAndCrosshair(document.getElementById('grid-borders-obs'));
+      let html = '';
+      activeSlots.forEach((slot, idx) => {
+        const isObs = slot.modelId === 'stage4';
+        const m = isObs ? null : (state.modelMap[slot.modelId] || state.models[0]);
+        const mLeads = isObs ? [] : getAvailableLeadStarts(period, m.id, state.accumDays);
+        const rawData = gridSlotData[idx];
 
-      state.gridSlots.forEach((slot, idx) => {
-        const m = state.modelMap[slot.modelId] || state.models[0];
-        const mLeads = getAvailableLeadStarts(period, m.id, state.accumDays);
-        const sc = hasObs
-          ? (state.accumDays === 1
-              ? getScoreObj(period.id, m.id, slot.lead)
-              : (gridSlotData[idx] && gridObsData ? getCachedStormMetrics(period.id, state.accumDays, m.id, slot.lead, state.region, gridSlotData[idx], gridObsData) : null))
-          : null;
-        const ets = sc?.thresholds?.[state.thresh]?.ets;
-        const mae = sc?.mae;
+        let badgesHtml = '';
+        if (isObs) {
+          let maxV = 0;
+          if (rawData) for (let i = 0; i < rawData.length; i++) if (rawData[i] > maxV) maxV = rawData[i];
+          badgesHtml = `<span class="badge badge-live" style="padding:1px 7px;font-size:10px;">OBS</span><span class="score-chip chip-na">Max ${rawData ? maxV.toFixed(2) + '"' : '—'}</span>`;
+        } else {
+          const sc = hasObs
+            ? (state.accumDays === 1
+                ? getScoreObj(period.id, m.id, slot.lead)
+                : (rawData && gridObsData ? getCachedStormMetrics(period.id, state.accumDays, m.id, slot.lead, state.region, rawData, gridObsData) : null))
+            : null;
+          const ets = sc?.thresholds?.[state.thresh]?.ets;
+          const mae = sc?.mae;
+          badgesHtml = `
+            <span class="score-chip chip-mid">ETS ${ets != null ? ets.toFixed(2) : '—'}</span>
+            <span class="score-chip chip-na">MAE ${mae != null ? mae.toFixed(2) : '—'}</span>
+            <button class="btn-outline" style="padding:2px 7px;font-size:10px;" onclick="inspectModel('${m.id}', ${slot.lead})">Inspect</button>`;
+        }
 
-        document.getElementById(`grid-panel-${idx}`).innerHTML = `
-          <div class="card-hd">
-            <div style="display:flex;align-items:center;gap:6px;">
-              <select class="select-box" style="padding:3px 6px;" onchange="setGridSlot(${idx}, this.value, null)">
-                ${state.models.map(opt => `<option value="${opt.id}" ${opt.id === m.id ? 'selected' : ''}>${opt.label}</option>`).join('')}
-              </select>
-              <select class="select-box" style="padding:3px 6px;color:#7dd3fc;" onchange="setGridSlot(${idx}, null, parseInt(this.value,10))">
-                ${(mLeads.length ? mLeads : [slot.lead]).map(d => `<option value="${d}" ${d === slot.lead ? 'selected' : ''}>${formatLeadRange(d, state.accumDays)}</option>`).join('')}
-              </select>
+        html += `
+          <div class="card">
+            <div class="panel-hd">
+              <div style="display:flex;align-items:center;gap:5px;">
+                <select class="select-box" style="padding:3px 6px;font-size:11px;" onchange="setGridSlot(${idx}, this.value, null)">
+                  <option value="stage4" ${isObs ? 'selected' : ''}>Stage IV (Observed)</option>
+                  ${state.models.map(opt => `<option value="${opt.id}" ${!isObs && opt.id === m.id ? 'selected' : ''}>${opt.label}</option>`).join('')}
+                </select>
+                ${isObs ? '' : `
+                  <select class="select-box" style="padding:3px 6px;font-size:11px;color:#7dd3fc;" onchange="setGridSlot(${idx}, null, parseInt(this.value,10))">
+                    ${(mLeads.length ? mLeads : [slot.lead]).map(d => `<option value="${d}" ${d === slot.lead ? 'selected' : ''}>${formatLeadRange(d, state.accumDays)}</option>`).join('')}
+                  </select>`}
+              </div>
+              <div style="display:flex;align-items:center;gap:5px;">${badgesHtml}</div>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;">
-              <span class="score-chip chip-mid">ETS ${ets != null ? ets.toFixed(2) : '—'}</span>
-              <span class="score-chip chip-na">MAE ${mae != null ? mae.toFixed(2) : '—'}</span>
-              <button class="btn-outline" style="padding:3px 7px;font-size:11px;" onclick="inspectModel('${m.id}', ${slot.lead})">Inspect</button>
-            </div>
-          </div>
-          <div style="padding:8px;">
-            <div class="map-viewport" data-grid-panel="${idx}">
-              <canvas id="grid-canvas-${idx}"></canvas>
-              <canvas id="grid-borders-${idx}" style="pointer-events:none;"></canvas>
-              <div id="grid-val-${idx}" class="map-label right hidden" style="top:auto;bottom:10px;"></div>
+            <div class="panel-canvas-wrap">
+              <div class="map-viewport" data-grid-panel="${idx}">
+                <canvas id="grid-canvas-${idx}"></canvas>
+                <canvas id="grid-borders-${idx}" style="pointer-events:none;"></canvas>
+                <div id="grid-val-${idx}" class="map-label right hidden" style="top:auto;bottom:8px;"></div>
+              </div>
             </div>
           </div>`;
-        renderGridToCanvas(document.getElementById(`grid-canvas-${idx}`), gridSlotData[idx], false);
+      });
+      container.innerHTML = html;
+
+      // Render canvases (Stage IV always shows QPF; model slots show QPF or Bias/Diff)
+      activeSlots.forEach((slot, idx) => {
+        const isObs = slot.modelId === 'stage4';
+        const showDiff = isDiffMode && !isObs;
+        const plotData = showDiff ? computeDiffGrid(gridSlotData[idx], gridObsData) : gridSlotData[idx];
+        renderGridToCanvas(document.getElementById(`grid-canvas-${idx}`), plotData, showDiff);
         renderBordersAndCrosshair(document.getElementById(`grid-borders-${idx}`));
       });
-      bindGridHoverEvents();
+      bindGridHoverEvents(activeSlots, isDiffMode);
     }
 
-    function bindGridHoverEvents() {
+    function bindGridHoverEvents(activeSlots, isDiffMode) {
+      const hud = document.getElementById('grid-cursor-hud');
       document.querySelectorAll('[data-grid-panel]').forEach(el => {
         el.onmousemove = (e) => {
           const rect = el.getBoundingClientRect();
           state.hoverLatLon = canvasToLonLat(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height, getViewportBounds());
-          renderBordersAndCrosshair(document.getElementById('grid-borders-obs'));
-          const { gx, gy } = state.hoverLatLon;
+          const { lat, lon, gx, gy } = state.hoverLatLon;
           const ok = gx >= 0 && gx < GRID_W && gy >= 0 && gy < GRID_H;
           const idx = gy * GRID_W + gx;
-          const obsBadge = document.getElementById('grid-val-obs');
-          if (ok && gridObsData) { obsBadge.textContent = fmtNum(gridObsData[idx], 2, '"'); obsBadge.classList.remove('hidden'); }
-          else obsBadge.classList.add('hidden');
+          const parts = [`<strong>${lat.toFixed(2)}°N, ${Math.abs(lon).toFixed(2)}°W</strong>`];
 
-          for (let i = 0; i < 4; i++) {
+          activeSlots.forEach((slot, i) => {
             renderBordersAndCrosshair(document.getElementById(`grid-borders-${i}`));
-            const b = document.getElementById(`grid-val-${i}`);
-            if (b && ok && gridSlotData[i]) { b.textContent = fmtNum(gridSlotData[i][idx], 2, '"'); b.classList.remove('hidden'); }
-            else if (b) b.classList.add('hidden');
-          }
+            const badge = document.getElementById(`grid-val-${i}`);
+            const isObs = slot.modelId === 'stage4';
+            const lbl = isObs ? 'Stage IV' : (state.modelMap[slot.modelId]?.label || slot.modelId);
+            const rawV = (ok && gridSlotData[i]) ? gridSlotData[i][idx] : NaN;
+            if (isDiffMode && !isObs && ok && gridObsData && Number.isFinite(rawV) && Number.isFinite(gridObsData[idx])) {
+              const dv = rawV - gridObsData[idx];
+              const txt = `${dv >= 0 ? '+' : ''}${dv.toFixed(2)}"`;
+              if (badge) { badge.textContent = txt; badge.classList.remove('hidden'); }
+              parts.push(`${lbl}: <strong>${txt}</strong>`);
+            } else if (ok && Number.isFinite(rawV)) {
+              const txt = `${rawV.toFixed(2)}"`;
+              if (badge) { badge.textContent = txt; badge.classList.remove('hidden'); }
+              parts.push(`${lbl}: <strong>${txt}</strong>`);
+            } else if (badge) {
+              badge.classList.add('hidden');
+            }
+          });
+          hud.innerHTML = parts.join(' · ');
         };
         el.onmouseleave = () => {
           state.hoverLatLon = null;
-          renderBordersAndCrosshair(document.getElementById('grid-borders-obs'));
-          document.getElementById('grid-val-obs')?.classList.add('hidden');
-          for (let i = 0; i < 4; i++) {
+          hud.textContent = 'Hover any panel for synced crosshairs & multi-panel values';
+          activeSlots.forEach((_, i) => {
             renderBordersAndCrosshair(document.getElementById(`grid-borders-${i}`));
             document.getElementById(`grid-val-${i}`)?.classList.add('hidden');
-          }
+          });
         };
       });
     }
@@ -2013,13 +2172,11 @@
     // =========================================================================
     function getWindowScorePeriods(regionId = state.region) {
       const regScores = state.scoresByRegion[regionId] || {};
-      let pids = Object.keys(regScores).filter(pid => {
+      const pids = Object.keys(regScores).filter(pid => {
         const meta = parsePeriodIdMeta(pid);
-        if (!meta) return false;
-        return state.shiftFilter === 'ALL' || meta.shift === state.shiftFilter;
+        return meta && (state.shiftFilter === 'ALL' || meta.shift === state.shiftFilter);
       }).sort();
       if (!pids.length) return [];
-
       if (state.scoreWindow === 'single') {
         const cur = getCurrentPeriod();
         return (cur && regScores[cur.id]) ? [cur.id] : [pids[pids.length - 1]];
@@ -2047,9 +2204,7 @@
         if (!t) continue;
         if (t.h != null && t.m != null && t.fa != null && t.n != null) {
           sumH += t.h; sumM += t.m; sumFA += t.fa; sumN += t.n;
-        } else {
-          hasCounts = false;
-        }
+        } else hasCounts = false;
         if (t.ets != null) { sumEts += t.ets; nEts++; }
         if (t.fbias != null) { sumFb += t.fbias; nFb++; }
         if (t.pod != null) { sumPod += t.pod; nPod++; }
@@ -2067,17 +2222,10 @@
         pod = (sumH + sumM) > 0 ? sumH / (sumH + sumM) : null;
         far = (sumH + sumFA) > 0 ? sumFA / (sumH + sumFA) : null;
       } else {
-        ets = nEts ? sumEts / nEts : null;
-        fbias = nFb ? sumFb / nFb : null;
-        pod = nPod ? sumPod / nPod : null;
-        far = nFar ? sumFar / nFar : null;
+        ets = nEts ? sumEts / nEts : null; fbias = nFb ? sumFb / nFb : null;
+        pod = nPod ? sumPod / nPod : null; far = nFar ? sumFar / nFar : null;
       }
-      return {
-        cases, ets, fbias, pod, far,
-        fss: nFss ? sumFss / nFss : null,
-        mae: sumMae / cases,
-        bias: sumBias / cases,
-      };
+      return { cases, ets, fbias, pod, far, fss: nFss ? sumFss / nFss : null, mae: sumMae / cases, bias: sumBias / cases };
     }
 
     async function renderScorecardView() {
@@ -2097,17 +2245,14 @@
         return agg ? { m, ...agg } : null;
       }).filter(Boolean);
 
-      // Base rank by ETS desc
       rows.sort((a, b) => (b.ets ?? -9) - (a.ets ?? -9));
       rows.forEach((r, i) => { r.rank = i + 1; });
 
-      // Apply user sort
       rows.sort((a, b) => {
         const dir = state.sortAsc ? 1 : -1;
         if (state.sortKey === 'label') return dir * a.m.label.localeCompare(b.m.label);
         if (state.sortKey === 'group') return dir * a.m.group.localeCompare(b.m.group);
-        const av = a[state.sortKey] ?? -999, bv = b[state.sortKey] ?? -999;
-        return dir * (av - bv);
+        return dir * ((a[state.sortKey] ?? -999) - (b[state.sortKey] ?? -999));
       });
 
       document.getElementById('scorecard-tbody').innerHTML = rows.length ? rows.map(r => {
@@ -2149,7 +2294,7 @@
         scatterPointsMeta = []; return;
       }
 
-      const pad = { l: 44, r: 20, t: 18, b: 36 };
+      const pad = { l: 44, r: 20, t: 16, b: 34 };
       const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
       const xMin = 0.4, xMax = 1.8, yMin = 0, yMax = Math.max(0.65, Math.min(1.0, Math.ceil(Math.max(...pts.map(p => p.ets)) * 11) / 10));
       const sx = v => pad.l + ((Math.max(xMin, Math.min(xMax, v)) - xMin) / (xMax - xMin)) * pw;
@@ -2158,28 +2303,24 @@
       ctx.strokeStyle = 'rgba(148,163,184,0.12)'; ctx.lineWidth = 1;
       ctx.font = '10px "JetBrains Mono", monospace'; ctx.fillStyle = '#94a3b8';
       for (let i = 0; i <= 4; i++) {
-        const yv = yMin + (i / 4) * (yMax - yMin);
-        const py = sy(yv);
+        const yv = yMin + (i / 4) * (yMax - yMin), py = sy(yv);
         ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke();
         ctx.textAlign = 'right'; ctx.fillText(yv.toFixed(2), pad.l - 6, py + 3);
       }
       [0.5, 0.75, 1.0, 1.25, 1.5, 1.75].forEach(xv => {
         const px = sx(xv);
         ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, pad.t + ph); ctx.stroke();
-        ctx.textAlign = 'center'; ctx.fillText(xv.toFixed(2), px, h - 14);
+        ctx.textAlign = 'center'; ctx.fillText(xv.toFixed(2), px, h - 12);
       });
 
-      // Ideal Freq Bias = 1.00
-      ctx.save();
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(sx(1.0), pad.t); ctx.lineTo(sx(1.0), pad.t + ph); ctx.stroke();
-      ctx.restore();
+      ctx.save(); ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(sx(1.0), pad.t); ctx.lineTo(sx(1.0), pad.t + ph); ctx.stroke(); ctx.restore();
 
       scatterPointsMeta = pts.map(r => {
         const px = sx(r.fbias), py = sy(r.ets);
         ctx.beginPath(); ctx.arc(px, py, r.m.id === state.modelId ? 6.5 : 5, 0, Math.PI * 2);
         ctx.fillStyle = r.m.color; ctx.fill();
-        ctx.strokeStyle = '#0b1120'; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.strokeStyle = '#080d1a'; ctx.lineWidth = 1.4; ctx.stroke();
         ctx.fillStyle = '#cbd5e1'; ctx.font = '10px "Inter", sans-serif'; ctx.textAlign = 'left';
         ctx.fillText(r.m.label, px + 7, py + 3);
         return { px, py, r };
@@ -2230,7 +2371,7 @@
         return { m, pts };
       });
 
-      const pad = { l: 48, r: 22, t: 18, b: 34 };
+      const pad = { l: 48, r: 22, t: 16, b: 32 };
       const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
       const vals = series.flatMap(s => s.pts.map(p => p.val)).filter(v => v != null && Number.isFinite(v));
 
@@ -2244,7 +2385,6 @@
       const sx = i => pad.l + (i / 6) * pw;
       const sy = v => pad.t + ph - ((Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin)) * ph;
 
-      // Active lead highlight
       const aIdx = Math.max(0, Math.min(6, state.lead - 1));
       ctx.fillStyle = 'rgba(56, 189, 248, 0.07)';
       ctx.fillRect(sx(aIdx) - pw / 14, pad.t, pw / 7, ph);
@@ -2252,8 +2392,7 @@
       ctx.strokeStyle = 'rgba(148,163,184,0.12)'; ctx.lineWidth = 1;
       ctx.font = '10px "JetBrains Mono", monospace'; ctx.fillStyle = '#94a3b8';
       for (let i = 0; i <= 4; i++) {
-        const yv = yMin + (i / 4) * (yMax - yMin);
-        const py = sy(yv);
+        const yv = yMin + (i / 4) * (yMax - yMin), py = sy(yv);
         ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke();
         ctx.textAlign = 'right'; ctx.fillText(yv.toFixed(state.decayMetric === 'fbias' ? 1 : 2), pad.l - 7, py + 3);
       }
@@ -2262,7 +2401,7 @@
         const px = sx(i);
         ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, pad.t + ph); ctx.stroke();
         ctx.fillStyle = l.day === state.lead ? '#38bdf8' : '#94a3b8';
-        ctx.fillText(l.label, px, h - 12);
+        ctx.fillText(l.label, px, h - 10);
       });
 
       if (ref !== null) {
@@ -2283,7 +2422,7 @@
           if (p.val == null) return;
           ctx.beginPath(); ctx.arc(sx(i), sy(p.val), i === aIdx ? 4.8 : 3.4, 0, Math.PI * 2);
           ctx.fillStyle = m.color; ctx.fill();
-          ctx.strokeStyle = '#0b1120'; ctx.lineWidth = 1.2; ctx.stroke();
+          ctx.strokeStyle = '#080d1a'; ctx.lineWidth = 1.2; ctx.stroke();
         });
       });
       decaySeriesMeta = { series, sx };
@@ -2350,13 +2489,12 @@
         const vals = pids.map(pid => {
           const sc = regScores[pid]?.[id]?.[String(state.lead)];
           if (!sc) return null;
-          if (state.trendMetric === 'mae') return sc.mae;
-          return sc.thresholds?.[state.thresh]?.[state.trendMetric] ?? null;
+          return state.trendMetric === 'mae' ? sc.mae : (sc.thresholds?.[state.thresh]?.[state.trendMetric] ?? null);
         });
         return { m, vals };
       });
 
-      const pad = { l: 48, r: 20, t: 16, b: 32 };
+      const pad = { l: 48, r: 20, t: 16, b: 30 };
       const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
       const flat = series.flatMap(s => s.vals).filter(v => v != null && Number.isFinite(v));
       let yMin = 0, yMax = 0.9;
@@ -2371,8 +2509,7 @@
       ctx.strokeStyle = 'rgba(148,163,184,0.12)'; ctx.lineWidth = 1;
       ctx.font = '10px "JetBrains Mono", monospace'; ctx.fillStyle = '#94a3b8';
       for (let i = 0; i <= 4; i++) {
-        const yv = yMin + (i / 4) * (yMax - yMin);
-        const py = sy(yv);
+        const yv = yMin + (i / 4) * (yMax - yMin), py = sy(yv);
         ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke();
         ctx.textAlign = 'right'; ctx.fillText(yv.toFixed(2), pad.l - 7, py + 3);
       }
@@ -2380,7 +2517,7 @@
       ctx.textAlign = 'center';
       for (let i = 0; i < pids.length; i += step) {
         const meta = parsePeriodIdMeta(pids[i]);
-        ctx.fillText(meta ? `${meta.date.slice(5)} ${meta.hour}Z` : pids[i], sx(i), h - 10);
+        ctx.fillText(meta ? `${meta.date.slice(5)} ${meta.hour}Z` : pids[i], sx(i), h - 8);
       }
 
       series.forEach(({ m, vals }) => {
@@ -2415,6 +2552,13 @@
     function setThresh(t) { state.thresh = t; renderAll(); }
     function setModel(id) { state.modelId = id; renderAll(); }
     function setMapMode(m) { state.mapMode = m; renderMapView(); }
+    function setDiffPalette(p) {
+      state.diffPalette = p;
+      if (state.view === 'map') renderMapView();
+      else if (state.view === 'grid') renderGridView();
+    }
+    function setGridLayout(n) { state.gridLayout = n; renderGridView(); }
+    function setGridDisplayMode(m) { state.gridDisplayMode = m; renderGridView(); }
     function setScoreWindow(w) { state.scoreWindow = w; renderScorecardView(); }
     function setDecayMetric(m) { state.decayMetric = m; renderDecayControls(); drawDecayCanvas(); }
     function setTrendMetric(m) { state.trendMetric = m; renderTrendControls(); drawTrendCanvas(); }
@@ -2435,14 +2579,18 @@
       const list = getFilteredPeriods();
       const idx = list.findIndex(p => p.id === state.periodId);
       if (idx < 0) return;
-      // Verified periods are newest-first, so delta -1 = older (+1 index), +1 = newer (-1 index)
       const next = Math.max(0, Math.min(list.length - 1, idx - delta));
       if (next !== idx) { state.periodId = list[next].id; renderAll(); }
     }
     function setGridSlot(idx, modelId, lead) {
-      if (modelId) state.gridSlots[idx].modelId = modelId;
+      if (modelId) {
+        state.gridSlots[idx].modelId = modelId;
+        if (modelId !== 'stage4') {
+          const ml = getAvailableLeadStarts(getCurrentPeriod(), modelId, state.accumDays);
+          if (ml.length && !ml.includes(state.gridSlots[idx].lead)) state.gridSlots[idx].lead = ml[0];
+        }
+      }
       if (lead) state.gridSlots[idx].lead = lead;
-      reconcileSelection();
       renderGridView();
     }
     function inspectModel(modelId, lead) {
@@ -2474,7 +2622,6 @@
           const curLeads = getAvailableLeadStarts(getCurrentPeriod(), state.modelId, state.accumDays);
           if (curLeads.length <= 1) return;
           const idx = curLeads.indexOf(state.lead);
-          // Animate longest -> shortest lead (D7 -> D1)
           state.lead = curLeads[(idx - 1 + curLeads.length) % curLeads.length];
           renderAll();
         }, 750);
@@ -2485,7 +2632,6 @@
     }
 
     function bindInteractions() {
-      // Swipe Dragging & Map Hover
       const wrap = document.getElementById('map-single-wrap');
       const div = document.getElementById('swipe-divider');
       let dragging = false;
@@ -2512,7 +2658,6 @@
         updateCursorHud();
       });
 
-      // Side-by-Side synced hover
       document.querySelectorAll('#map-side-wrap [data-side]').forEach(el => {
         el.addEventListener('mousemove', (e) => {
           const r = el.getBoundingClientRect();
