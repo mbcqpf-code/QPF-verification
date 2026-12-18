@@ -368,6 +368,13 @@
     tbody tr { cursor: pointer; transition: background 0.1s; }
     tbody tr:hover { background: rgba(56, 189, 248, 0.08); }
     tbody tr.active-row { background: rgba(56, 189, 248, 0.14); }
+    .cons-cell {
+      display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 44px;
+    }
+    .cons-bar-bg {
+      width: 42px; height: 4px; border-radius: 999px; background: rgba(148, 163, 184, 0.14); overflow: hidden;
+    }
+    .cons-bar-fill { height: 100%; border-radius: 999px; }
 
     .chart-box { position: relative; width: 100%; height: 300px; }
     .chart-box canvas { width: 100%; height: 100%; display: block; }
@@ -646,6 +653,8 @@
                   <th onclick="sortScorecard('label')">Model</th>
                   <th onclick="sortScorecard('group')">Group</th>
                   <th onclick="sortScorecard('ets')">ETS</th>
+                  <th onclick="sortScorecard('top3Pct')" title="% of ranked cases finished in the Top 3 models by ETS (skips dry/all-zero days &amp; days with &lt;6 models)">Top 3</th>
+                  <th onclick="sortScorecard('bot3Pct')" title="% of ranked cases finished in the Bottom 3 models by ETS (skips dry/all-zero days &amp; days with &lt;6 models)">Bot 3</th>
                   <th onclick="sortScorecard('fbias')">Freq Bias</th>
                   <th onclick="sortScorecard('pod')">POD</th>
                   <th onclick="sortScorecard('far')">FAR</th>
@@ -1316,14 +1325,16 @@
                 const rng = mulberry32(hashStr(`${pid}_${reg.id}_${m.id}_${lead}`));
                 const decay = Math.pow(0.87, lead - 1);
                 const regAdj = 1 + ((rIdx % 3) - 1) * 0.04;
-                const baseSkill = Math.min(0.95, Math.max(0.25, (m.skill || 0.85) * decay * regAdj));
+                const spread = (m.group === 'Official' || m.group === 'Ensemble') ? 0.08 : (m.group === 'CAM' ? 0.24 : 0.18);
+                const daySwing = 1 + (rng() - 0.5) * spread;
+                const baseSkill = Math.min(0.95, Math.max(0.22, (m.skill || 0.85) * decay * regAdj * daySwing));
                 const byT = {};
                 THRESHOLDS.forEach((tStr, tIdx) => {
                   const obsFrac = Math.max(0.002, 0.34 * Math.pow(0.46, tIdx) * (0.7 + rng() * 0.6));
                   const obsPts = Math.max(10, Math.round(nPts * obsFrac));
                   const fbias = Math.max(0.55, Math.min(1.65, (m.bias || 1.0) * (0.9 + rng() * 0.22)));
                   const fcstPts = Math.max(5, Math.round(obsPts * fbias));
-                  const pod = Math.max(0.06, Math.min(0.92, baseSkill * Math.pow(0.86, tIdx) * (0.88 + rng() * 0.22)));
+                  const pod = Math.max(0.06, Math.min(0.92, baseSkill * Math.pow(0.86, tIdx) * (0.86 + rng() * 0.26)));
                   const h = Math.min(obsPts, fcstPts, Math.round(obsPts * pod));
                   const miss = obsPts - h, fa = Math.max(0, fcstPts - h);
                   const hRand = ((h + miss) * (h + fa)) / nPts;
@@ -2412,6 +2423,65 @@
       return { cases, ets, fbias, pod, far, fss: nFss ? sumFss / nFss : null, mae: sumMae / cases, bias: sumBias / cases };
     }
 
+    function computeDailyEtsConsistency(pids, cohortIds, lead, thresh, regionId = state.region) {
+      const regScores = state.scoresByRegion[regionId] || {};
+      const leadKey = String(lead);
+      const TOL = 1e-4;
+      const statsByModel = {};
+      cohortIds.forEach(id => {
+        statsByModel[id] = { rankedN: 0, top3Count: 0, bot3Count: 0, win1Count: 0, sumRank: 0 };
+      });
+
+      let rankedCases = 0, skippedCases = 0;
+      for (const pid of pids) {
+        const pObj = regScores[pid];
+        if (!pObj) { skippedCases++; continue; }
+
+        const entries = [];
+        let hasObsRain = false;
+        let maxEts = -Infinity;
+
+        for (const id of cohortIds) {
+          const t = pObj[id]?.[leadKey]?.thresholds?.[thresh];
+          if (!t || t.ets === null || t.ets === undefined || !Number.isFinite(t.ets)) continue;
+          if ((t.obs_pts ?? ((t.h ?? 0) + (t.m ?? 0))) > 0) hasObsRain = true;
+          if (t.ets > maxEts) maxEts = t.ets;
+          entries.push({ id, ets: t.ets });
+        }
+
+        // Guardrails: skip dry/zero-skill periods and periods with fewer than 6 participating models
+        if (!hasObsRain || maxEts <= 0 || entries.length < 6) {
+          skippedCases++;
+          continue;
+        }
+
+        rankedCases++;
+        for (let i = 0; i < entries.length; i++) {
+          const cur = entries[i];
+          let better = 0, worse = 0;
+          for (let j = 0; j < entries.length; j++) {
+            if (i === j) continue;
+            const diff = entries[j].ets - cur.ets;
+            if (diff > TOL) better++;
+            else if (diff < -TOL) worse++;
+          }
+          const st = statsByModel[cur.id];
+          st.rankedN++;
+          st.sumRank += (better + 1);
+          if (better === 0) st.win1Count++;
+          if (better < 3) st.top3Count++;
+          if (worse < 3) st.bot3Count++;
+        }
+      }
+
+      Object.values(statsByModel).forEach(st => {
+        st.top3Pct = st.rankedN > 0 ? (st.top3Count / st.rankedN) * 100 : null;
+        st.bot3Pct = st.rankedN > 0 ? (st.bot3Count / st.rankedN) * 100 : null;
+        st.avgRank = st.rankedN > 0 ? (st.sumRank / st.rankedN) : null;
+      });
+      return { statsByModel, rankedCases, skippedCases };
+    }
+
     async function renderScorecardView() {
       await ensureRegionScores(state.region);
       document.getElementById('window-pills').innerHTML = SCORECARD_WINDOWS.map(w =>
@@ -2469,6 +2539,18 @@
         ? allRows.filter(r => !r.isPartial)
         : allRows;
 
+      // Compute daily Top 3 / Bot 3 model consistency by ETS strictly over the active cohort
+      const cohortIds = new Set(rows.map(r => r.m.id));
+      const consistency = computeDailyEtsConsistency(pool.refPids, cohortIds, state.lead, state.thresh, state.region);
+      rows.forEach(r => {
+        Object.assign(r, consistency.statsByModel[r.m.id] || {
+          rankedN: 0, top3Count: 0, bot3Count: 0, win1Count: 0, top3Pct: null, bot3Pct: null, avgRank: null,
+        });
+      });
+
+      document.getElementById('sc-table-sub').textContent =
+        `Ranked by ETS: ${consistency.rankedCases} active case${consistency.rankedCases === 1 ? '' : 's'} · ${consistency.skippedCases} dry/small-field skipped · Click row to inspect`;
+
       const noteEl = document.getElementById('sc-match-note');
       if (pool.isMatched && pool.refN > 0) {
         noteEl.innerHTML = hiddenPartialCount > 0
@@ -2495,12 +2577,24 @@
           : r.isPartial
             ? `<span class="score-chip chip-lo" title="Partial coverage (${r.cases} of ${r.refN} ${pool.anchorLabel} cases)">${r.cases}/${r.refN}</span>`
             : `<span style="color:#34d399;">${r.cases}/${r.refN}</span>`;
+        const consTip = r.rankedN > 0
+          ? `Top 3 models: ${r.top3Count}/${r.rankedN} ranked cases (${Math.round(r.top3Pct)}%) · #1 Wins: ${r.win1Count} · Bot 3 models: ${r.bot3Count}/${r.rankedN} (${Math.round(r.bot3Pct)}%) · Avg Rank: ${r.avgRank.toFixed(1)}`
+          : 'No ranked cases (dry/zero-skill or <6 models)';
+        const top3Html = r.rankedN > 0
+          ? `<div class="cons-cell" title="${consTip}"><span style="color:#34d399;font-weight:600;">${Math.round(r.top3Pct)}%</span><div class="cons-bar-bg"><div class="cons-bar-fill" style="width:${Math.min(100, Math.round(r.top3Pct))}%;background:#34d399;"></div></div></div>`
+          : `<span style="color:#64748b;" title="${consTip}">—</span>`;
+        const bot3Col = r.bot3Pct != null && r.bot3Pct >= 25 ? '#fb7185' : '#fbbf24';
+        const bot3Html = r.rankedN > 0
+          ? `<div class="cons-cell" title="${consTip}"><span style="color:${bot3Col};font-weight:600;">${Math.round(r.bot3Pct)}%</span><div class="cons-bar-bg"><div class="cons-bar-fill" style="width:${Math.min(100, Math.round(r.bot3Pct))}%;background:${bot3Col};"></div></div></div>`
+          : `<span style="color:#64748b;" title="${consTip}">—</span>`;
         return `
           <tr class="${r.m.id === state.modelId ? 'active-row' : ''}" onclick="inspectModel('${r.m.id}', ${state.lead})">
             <td class="mono" style="color:#64748b;">${r.rank}</td>
             <td><span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;"><span class="dot" style="background:${r.m.color}"></span>${r.m.label}${r.isAnchor ? '<span class="badge-anchor">Anchor</span>' : ''}</span></td>
             <td style="color:#94a3b8;font-size:11px;">${r.m.group}</td>
             <td style="color:#38bdf8;font-weight:700;">${fmtNum(r.ets, 3)}</td>
+            <td>${top3Html}</td>
+            <td>${bot3Html}</td>
             <td style="color:${fbCol};font-weight:600;">${fmtNum(r.fbias, 2)}</td>
             <td>${fmtNum(r.pod, 3)}</td>
             <td>${fmtNum(r.far, 3)}</td>
@@ -2509,7 +2603,7 @@
             <td>${r.bias != null ? (r.bias >= 0 ? '+' : '') + r.bias.toFixed(3) : '—'}</td>
             <td>${casesCell}</td>
           </tr>`;
-      }).join('') : `<tr><td colspan="11" style="text-align:center;padding:24px;color:#64748b;">No verified scores available for ${reg.label} Day ${state.lead}</td></tr>`;
+      }).join('') : `<tr><td colspan="13" style="text-align:center;padding:24px;color:#64748b;">No verified scores available for ${reg.label} Day ${state.lead}</td></tr>`;
 
       drawScatterCanvas(rows);
       renderDecayControls();
@@ -2872,7 +2966,7 @@
     }
     function sortScorecard(key) {
       if (state.sortKey === key) state.sortAsc = !state.sortAsc;
-      else { state.sortKey = key; state.sortAsc = (key === 'rank' || key === 'mae' || key === 'far' || key === 'label'); }
+      else { state.sortKey = key; state.sortAsc = (key === 'rank' || key === 'mae' || key === 'far' || key === 'bot3Pct' || key === 'label'); }
       renderScorecardView();
     }
     function toggleDecayModel(id) {
@@ -2965,9 +3059,13 @@
           : hit.r.isPartial
             ? `<span style="color:#fbbf24;">Cases: ${hit.r.cases}/${hit.r.refN} (Partial)</span>`
             : `Cases: ${hit.r.cases}/${hit.r.refN}`;
+        const consLine = hit.r.rankedN > 0
+          ? `<div>Top 3: <strong style="color:#34d399;">${Math.round(hit.r.top3Pct)}%</strong> · Bot 3: <strong style="color:#fb7185;">${Math.round(hit.r.bot3Pct)}%</strong></div>`
+          : '';
         scTip.innerHTML = `<div style="font-weight:700;color:${hit.r.m.color};margin-bottom:3px;">${hit.r.m.label}${hit.r.isAnchor ? ' (Anchor)' : ''}</div>
           <div>ETS: <strong>${fmtNum(hit.r.ets, 3)}</strong></div>
           <div>Freq Bias: <strong>${fmtNum(hit.r.fbias, 2)}</strong></div>
+          ${consLine}
           <div>FSS: <strong>${fmtNum(hit.r.fss, 3)}</strong> · ${caseLine}</div>`;
         scTip.style.left = `${Math.min(r.width - 185, Math.max(8, hit.px + 10))}px`;
         scTip.style.top = `${Math.max(8, hit.py - 28)}px`;
