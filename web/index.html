@@ -183,6 +183,18 @@
     .chip-mid { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; }
     .chip-lo { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
     .chip-na { background: rgba(148, 163, 184, 0.12); color: #94a3b8; }
+    .badge-anchor {
+      display: inline-flex; align-items: center;
+      padding: 1px 5px; border-radius: 4px; font-size: 9px; font-weight: 700;
+      font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em;
+      background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .match-banner {
+      background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 9px; padding: 9px 14px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: 12px; color: #fde68a;
+    }
 
     /* Polished Framed Map Stage (Eliminates Excess Blank Space) */
     .map-stage-outer {
@@ -601,12 +613,21 @@
     <!-- VIEW 3: SCORECARD & TRENDS -->
     <section id="view-scorecard" class="sc-stack hidden">
       <div class="card" style="padding:9px 12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span class="ctrl-label">Window</span>
-          <div id="window-pills" class="seg"></div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div class="ctrl-group">
+            <span class="ctrl-label">Window</span>
+            <div id="window-pills" class="seg"></div>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">Match</span>
+            <select id="match-select" class="select-box" style="max-width:190px;" onchange="setMatchModel(this.value)"></select>
+            <button id="btn-full-match" class="pill-toggle" onclick="toggleFullMatchOnly()" title="Restrict rankings &amp; plots strictly to models covering 100% of the anchor's cases">Full Match Only</button>
+          </div>
         </div>
         <div id="scorecard-meta" class="mono" style="font-size:11px;color:#94a3b8;">Pooled contingency verification</div>
       </div>
+
+      <div id="match-empty-banner" class="match-banner hidden"></div>
 
       <div class="sc-top-grid">
         <div class="card">
@@ -615,6 +636,7 @@
               <strong id="sc-table-title" style="font-size:13px;">Ranked Model Scorecard</strong>
               <div id="sc-table-sub" class="mono" style="font-size:11px;color:#94a3b8;">Click any row to inspect on map</div>
             </div>
+            <div id="sc-match-note" class="mono" style="font-size:11px;color:#94a3b8;"></div>
           </div>
           <div class="table-wrap">
             <table>
@@ -630,7 +652,7 @@
                   <th onclick="sortScorecard('fss')">FSS</th>
                   <th onclick="sortScorecard('mae')">MAE</th>
                   <th onclick="sortScorecard('bias')">Bias</th>
-                  <th onclick="sortScorecard('cases')">N</th>
+                  <th onclick="sortScorecard('cases')">Cases</th>
                 </tr>
               </thead>
               <tbody id="scorecard-tbody"></tbody>
@@ -911,6 +933,8 @@
 
       // Scorecard & Trends State
       scoreWindow: '30d',
+      matchModel: 'wpc',
+      fullMatchOnly: false,
       sortKey: 'ets',
       sortAsc: false,
       decayMetric: 'ets',
@@ -1236,6 +1260,7 @@
         initDemoArchive();
       }
       populateRegionSelector();
+      populateMatchSelector();
       reconcileSelection();
       updateStatusBadges();
     }
@@ -1253,6 +1278,7 @@
       const allScores = {};
       state.regions.forEach(r => { allScores[r.id] = {}; });
 
+      let demoPeriodIdx = 0;
       for (let d = 0; d < 30; d++) {
         for (const hr of [12, 0]) {
           const dt = new Date(baseUtc - d * 86400000 - (hr === 0 ? 12 * 3600000 : 0));
@@ -1260,8 +1286,18 @@
           const hh = String(hr).padStart(2, '0');
           const pid = `${ymd}_${hh}Z`;
           const shift = hr === 12 ? '12Z-12Z' : '00Z-00Z';
+          const pIdx = demoPeriodIdx++;
+
+          // Realistic partial coverage: WPC misses 2 periods per shift (28/30), NDFD has last 10 periods
+          const wpcMissing = (d === 4 || d === 13);
+          const ndfdPresent = pIdx < 10;
+
           const avail = {};
-          state.models.forEach(m => { avail[m.id] = Array.from({ length: m.max_lead }, (_, i) => i + 1); });
+          state.models.forEach(m => {
+            if (m.id === 'wpc' && wpcMissing) return;
+            if (m.id === 'ndfd' && !ndfdPresent) return;
+            avail[m.id] = Array.from({ length: m.max_lead }, (_, i) => i + 1);
+          });
           verified.push({
             id: pid, date: dt.toISOString().slice(0, 10),
             label: `${dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })} (${hh}Z)`,
@@ -1273,6 +1309,8 @@
             const pObj = {};
             const nPts = reg.id === 'conus' ? 130000 : reg.id === 'east' ? 78000 : reg.id === 'west' ? 50000 : 18000;
             state.models.forEach(m => {
+              if (m.id === 'wpc' && wpcMissing) return;
+              if (m.id === 'ndfd' && !ndfdPresent) return;
               const mObj = {};
               for (let lead = 1; lead <= m.max_lead; lead++) {
                 const rng = mulberry32(hashStr(`${pid}_${reg.id}_${m.id}_${lead}`));
@@ -1854,6 +1892,22 @@
       sel.value = state.region;
     }
 
+    function populateMatchSelector() {
+      const sel = document.getElementById('match-select');
+      if (!sel) return;
+      let html = `<option value="all">All (Unmatched)</option>`;
+      GROUP_ORDER.forEach(g => {
+        const list = state.models.filter(m => m.group === g);
+        if (!list.length) return;
+        html += `<optgroup label="${g}">${list.map(m => `<option value="${m.id}">Match: ${m.label}</option>`).join('')}</optgroup>`;
+      });
+      sel.innerHTML = html;
+      if (state.matchModel !== 'all' && !state.modelMap[state.matchModel]) {
+        state.matchModel = state.modelMap['wpc'] ? 'wpc' : 'all';
+      }
+      sel.value = state.matchModel;
+    }
+
     function renderControls() {
       ['map', 'grid', 'scorecard'].forEach(v => {
         document.getElementById(`tab-${v}`).classList.toggle('active', state.view === v);
@@ -2306,6 +2360,18 @@
       return pids.filter(pid => parsePeriodIdMeta(pid).ts >= cutoff);
     }
 
+    function getMatchedPeriodPool(lead, regionId = state.region) {
+      const basePids = getWindowScorePeriods(regionId);
+      if (state.matchModel === 'all') {
+        return { basePids, refPids: basePids, refN: basePids.length, isMatched: false, anchorLabel: 'All' };
+      }
+      const regScores = state.scoresByRegion[regionId] || {};
+      const leadKey = String(lead);
+      const refPids = basePids.filter(pid => Boolean(regScores[pid]?.[state.matchModel]?.[leadKey]));
+      const anchorLabel = state.modelMap[state.matchModel]?.label || state.matchModel.toUpperCase();
+      return { basePids, refPids, refN: refPids.length, isMatched: true, anchorLabel };
+    }
+
     function aggregateModelOverPeriods(pids, modelId, lead, thresh, regionId = state.region) {
       const regScores = state.scoresByRegion[regionId] || {};
       let cases = 0, sumH = 0, sumM = 0, sumFA = 0, sumN = 0, hasCounts = true;
@@ -2352,16 +2418,65 @@
         `<button class="seg-btn ${state.scoreWindow === w.id ? 'active' : ''}" onclick="setScoreWindow('${w.id}')">${w.label}</button>`
       ).join('');
 
+      const matchSel = document.getElementById('match-select');
+      if (matchSel) matchSel.value = state.matchModel;
+      const fullBtn = document.getElementById('btn-full-match');
+      if (fullBtn) {
+        const isMatched = state.matchModel !== 'all';
+        fullBtn.disabled = !isMatched;
+        fullBtn.classList.toggle('active', isMatched && state.fullMatchOnly);
+      }
+
       const reg = getActiveRegion();
-      const pids = getWindowScorePeriods(state.region);
+      const pool = getMatchedPeriodPool(state.lead, state.region);
       const winObj = SCORECARD_WINDOWS.find(w => w.id === state.scoreWindow) || SCORECARD_WINDOWS[4];
-      document.getElementById('scorecard-meta').textContent = `${reg.label} · ${winObj.label} (${pids.length} cases) · Day ${state.lead} · ≥ ${state.thresh}"`;
+      const matchTag = pool.isMatched
+        ? `Matched: ${pool.anchorLabel} (${pool.refN} cases${state.fullMatchOnly ? ', Full Only' : ''})`
+        : `Unmatched (${pool.refN} cases)`;
+      document.getElementById('scorecard-meta').textContent = `${reg.label} · ${winObj.label} · ${matchTag} · Day ${state.lead} · ≥ ${state.thresh}"`;
       document.getElementById('sc-table-title').textContent = `Ranked Scorecard — ${reg.short} · Day ${state.lead} @ ${state.thresh}"`;
 
-      const rows = state.models.map(m => {
-        const agg = aggregateModelOverPeriods(pids, m.id, state.lead, state.thresh, state.region);
-        return agg ? { m, ...agg } : null;
+      // Empty anchor notice banner
+      const emptyBanner = document.getElementById('match-empty-banner');
+      if (pool.isMatched && pool.refN === 0) {
+        emptyBanner.innerHTML = `
+          <span><strong>${pool.anchorLabel}</strong> has no Day ${state.lead} verified cases in this window (${winObj.label}, ${reg.short}).</span>
+          <span style="display:inline-flex;gap:6px;align-items:center;">
+            ${state.matchModel !== 'wpc' && state.modelMap['wpc'] ? `<button class="pill-toggle active" onclick="setMatchModel('wpc')">Match WPC</button>` : ''}
+            <button class="pill-toggle" onclick="setMatchModel('all')">Show All (Unmatched)</button>
+          </span>`;
+        emptyBanner.classList.remove('hidden');
+      } else {
+        emptyBanner.classList.add('hidden');
+      }
+
+      const allRows = state.models.map(m => {
+        const agg = aggregateModelOverPeriods(pool.refPids, m.id, state.lead, state.thresh, state.region);
+        if (!agg) return null;
+        return {
+          m, ...agg,
+          refN: pool.refN,
+          isMatched: pool.isMatched,
+          isPartial: pool.isMatched && agg.cases < pool.refN,
+          isAnchor: pool.isMatched && m.id === state.matchModel,
+        };
       }).filter(Boolean);
+
+      const hiddenPartialCount = (pool.isMatched && state.fullMatchOnly)
+        ? allRows.filter(r => r.isPartial).length
+        : 0;
+      const rows = (pool.isMatched && state.fullMatchOnly)
+        ? allRows.filter(r => !r.isPartial)
+        : allRows;
+
+      const noteEl = document.getElementById('sc-match-note');
+      if (pool.isMatched && pool.refN > 0) {
+        noteEl.innerHTML = hiddenPartialCount > 0
+          ? `Matched to <strong style="color:#7dd3fc;">${pool.anchorLabel}</strong> (${pool.refN} cases) · <span style="color:#fbbf24;">${hiddenPartialCount} partial hidden</span> <button class="btn-outline" style="padding:1px 6px;font-size:10px;margin-left:4px;" onclick="toggleFullMatchOnly()">Show all</button>`
+          : `Matched to <strong style="color:#7dd3fc;">${pool.anchorLabel}</strong> (${pool.refN} cases)`;
+      } else {
+        noteEl.textContent = '';
+      }
 
       rows.sort((a, b) => (b.ets ?? -9) - (a.ets ?? -9));
       rows.forEach((r, i) => { r.rank = i + 1; });
@@ -2375,10 +2490,15 @@
 
       document.getElementById('scorecard-tbody').innerHTML = rows.length ? rows.map(r => {
         const fbCol = r.fbias == null ? '#94a3b8' : Math.abs(r.fbias - 1) <= 0.15 ? '#34d399' : Math.abs(r.fbias - 1) <= 0.30 ? '#fbbf24' : '#fb7185';
+        const casesCell = !r.isMatched
+          ? `<span style="color:#94a3b8;">${r.cases}</span>`
+          : r.isPartial
+            ? `<span class="score-chip chip-lo" title="Partial coverage (${r.cases} of ${r.refN} ${pool.anchorLabel} cases)">${r.cases}/${r.refN}</span>`
+            : `<span style="color:#34d399;">${r.cases}/${r.refN}</span>`;
         return `
           <tr class="${r.m.id === state.modelId ? 'active-row' : ''}" onclick="inspectModel('${r.m.id}', ${state.lead})">
             <td class="mono" style="color:#64748b;">${r.rank}</td>
-            <td><span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;"><span class="dot" style="background:${r.m.color}"></span>${r.m.label}</span></td>
+            <td><span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;"><span class="dot" style="background:${r.m.color}"></span>${r.m.label}${r.isAnchor ? '<span class="badge-anchor">Anchor</span>' : ''}</span></td>
             <td style="color:#94a3b8;font-size:11px;">${r.m.group}</td>
             <td style="color:#38bdf8;font-weight:700;">${fmtNum(r.ets, 3)}</td>
             <td style="color:${fbCol};font-weight:600;">${fmtNum(r.fbias, 2)}</td>
@@ -2387,7 +2507,7 @@
             <td style="color:#818cf8;">${fmtNum(r.fss, 3)}</td>
             <td>${fmtNum(r.mae, 3)}</td>
             <td>${r.bias != null ? (r.bias >= 0 ? '+' : '') + r.bias.toFixed(3) : '—'}</td>
-            <td style="color:#94a3b8;">${r.cases}</td>
+            <td>${casesCell}</td>
           </tr>`;
       }).join('') : `<tr><td colspan="11" style="text-align:center;padding:24px;color:#64748b;">No verified scores available for ${reg.label} Day ${state.lead}</td></tr>`;
 
@@ -2438,7 +2558,9 @@
         const px = sx(r.fbias), py = sy(r.ets);
         ctx.beginPath(); ctx.arc(px, py, r.m.id === state.modelId ? 6.5 : 5, 0, Math.PI * 2);
         ctx.fillStyle = r.m.color; ctx.fill();
-        ctx.strokeStyle = '#080d1a'; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.strokeStyle = r.isPartial ? '#fbbf24' : '#080d1a';
+        ctx.lineWidth = r.isPartial ? 2.2 : 1.4;
+        ctx.stroke();
         ctx.fillStyle = '#cbd5e1'; ctx.font = '10px "Inter", sans-serif'; ctx.textAlign = 'left';
         ctx.fillText(r.m.label, px + 7, py + 3);
         return { px, py, r };
@@ -2473,18 +2595,28 @@
       ctx.clearRect(0, 0, w, h);
 
       const reg = getActiveRegion();
-      const pids = getWindowScorePeriods(state.region);
       const winObj = SCORECARD_WINDOWS.find(x => x.id === state.scoreWindow) || SCORECARD_WINDOWS[4];
       const mLabels = { ets: 'ETS', fbias: 'Freq Bias', fss: 'FSS (50km)', mae: 'MAE (in)', bias: 'Mean Bias (in)' };
+      const poolsByLead = LEADS.map(l => getMatchedPeriodPool(l.day, state.region));
+      const matchDesc = state.matchModel === 'all'
+        ? 'Unmatched'
+        : `Matched per lead to ${poolsByLead[0].anchorLabel}${state.fullMatchOnly ? ' · Full Match Only' : ''}`;
       document.getElementById('decay-title').textContent = `Lead-Time Decay (D1 → D7) — ${mLabels[state.decayMetric]} · ${reg.short}`;
-      document.getElementById('decay-subtitle').textContent = `${winObj.label} (${pids.length} cases) · Shift: ${state.shiftFilter} · Thresh ≥ ${state.thresh}" · Click any lead day to inspect`;
+      document.getElementById('decay-subtitle').textContent = `${winObj.label} · ${matchDesc} · Shift: ${state.shiftFilter} · Thresh ≥ ${state.thresh}" · Click any lead day to inspect`;
 
-      if (!pids.length) { decaySeriesMeta = null; return; }
+      if (!poolsByLead.some(p => p.refN > 0)) { decaySeriesMeta = null; return; }
       const series = state.decayModels.filter(id => state.modelMap[id]).map(id => {
         const m = state.modelMap[id];
-        const pts = LEADS.map(l => {
-          const agg = aggregateModelOverPeriods(pids, id, l.day, state.thresh, state.region);
-          return agg ? { val: agg[state.decayMetric], cases: agg.cases } : { val: null, cases: 0 };
+        const pts = LEADS.map((l, idx) => {
+          const pool = poolsByLead[idx];
+          if (!pool.refN) return { val: null, cases: 0, refN: 0, isMatched: pool.isMatched, isPartial: false };
+          const agg = aggregateModelOverPeriods(pool.refPids, id, l.day, state.thresh, state.region);
+          if (!agg) return { val: null, cases: 0, refN: pool.refN, isMatched: pool.isMatched, isPartial: false };
+          const isPartial = pool.isMatched && agg.cases < pool.refN;
+          if (pool.isMatched && state.fullMatchOnly && isPartial) {
+            return { val: null, cases: agg.cases, refN: pool.refN, isMatched: true, isPartial: true };
+          }
+          return { val: agg[state.decayMetric], cases: agg.cases, refN: pool.refN, isMatched: pool.isMatched, isPartial };
         });
         return { m, pts };
       });
@@ -2550,14 +2682,16 @@
       const m = state.modelMap[state.modelId] || state.models[0];
       document.getElementById('region-snap-title').textContent = `Regional Breakdown — ${m.label} · Day ${state.lead} @ ${state.thresh}"`;
       document.getElementById('region-snap-grid').innerHTML = state.regions.map(r => {
-        const pids = getWindowScorePeriods(r.id);
-        const agg = pids.length ? aggregateModelOverPeriods(pids, m.id, state.lead, state.thresh, r.id) : null;
+        const pool = getMatchedPeriodPool(state.lead, r.id);
+        const agg = pool.refPids.length ? aggregateModelOverPeriods(pool.refPids, m.id, state.lead, state.thresh, r.id) : null;
+        const isPartial = pool.isMatched && agg && agg.cases < pool.refN;
         const active = r.id === state.region;
+        const nTag = !agg ? '—' : pool.isMatched ? `${agg.cases}/${pool.refN}` : `N=${agg.cases}`;
         return `
           <button class="reg-tile ${active ? 'active' : ''}" onclick="setRegion('${r.id}')">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
               <strong style="font-size:11px;color:${active ? '#7dd3fc' : '#e2e8f0'};">${r.short}</strong>
-              <span class="mono" style="font-size:9px;color:#64748b;">${r.group === 'WPC Regions' ? 'WPC' : r.group}</span>
+              <span class="mono" style="font-size:9px;color:${isPartial ? '#fbbf24' : '#64748b'};">${nTag}</span>
             </div>
             <div class="mono" style="font-size:11px;display:flex;justify-content:space-between;">
               <span style="color:#38bdf8;font-weight:700;">ETS ${fmtNum(agg?.ets, 2)}</span>
@@ -2593,11 +2727,15 @@
       ctx.clearRect(0, 0, w, h);
 
       const reg = getActiveRegion();
-      const pids = getWindowScorePeriods(state.region);
+      const pool = getMatchedPeriodPool(state.lead, state.region);
+      const pids = pool.refPids;
       document.getElementById('trend-title').textContent = `Rolling Trend (${state.trendMetric.toUpperCase()}) — ${reg.short} · Day ${state.lead} @ ${state.thresh}"`;
+      document.getElementById('trend-subtitle').textContent = pool.isMatched
+        ? `Filtered to ${pool.anchorLabel} verified periods (${pids.length} cases)`
+        : `Per-period verification over selected window (${pids.length} cases)`;
       if (pids.length < 2) {
         ctx.fillStyle = '#64748b'; ctx.font = '12px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
-        ctx.fillText('Select a multi-day window to view trend lines', w / 2, h / 2);
+        ctx.fillText('Select a multi-day window with ≥ 2 matched cases to view trend lines', w / 2, h / 2);
         trendSeriesMeta = null; return;
       }
 
@@ -2690,6 +2828,12 @@
     function setGridLayout(n) { state.gridLayout = n; renderGridView(); }
     function setGridDisplayMode(m) { state.gridDisplayMode = m; renderGridView(); }
     function setScoreWindow(w) { state.scoreWindow = w; renderScorecardView(); }
+    function setMatchModel(id) { state.matchModel = id; renderScorecardView(); }
+    function toggleFullMatchOnly() {
+      if (state.matchModel === 'all') return;
+      state.fullMatchOnly = !state.fullMatchOnly;
+      renderScorecardView();
+    }
     function setDecayMetric(m) { state.decayMetric = m; renderDecayControls(); drawDecayCanvas(); }
     function setTrendMetric(m) { state.trendMetric = m; renderTrendControls(); drawTrendCanvas(); }
     function toggleHelpModal(show) { document.getElementById('help-modal').classList.toggle('hidden', !show); }
@@ -2816,10 +2960,15 @@
           if (d < best) { best = d; hit = pt; }
         }
         if (!hit) { scTip.classList.add('hidden'); return; }
-        scTip.innerHTML = `<div style="font-weight:700;color:${hit.r.m.color};margin-bottom:3px;">${hit.r.m.label}</div>
+        const caseLine = !hit.r.isMatched
+          ? `N=${hit.r.cases}`
+          : hit.r.isPartial
+            ? `<span style="color:#fbbf24;">Cases: ${hit.r.cases}/${hit.r.refN} (Partial)</span>`
+            : `Cases: ${hit.r.cases}/${hit.r.refN}`;
+        scTip.innerHTML = `<div style="font-weight:700;color:${hit.r.m.color};margin-bottom:3px;">${hit.r.m.label}${hit.r.isAnchor ? ' (Anchor)' : ''}</div>
           <div>ETS: <strong>${fmtNum(hit.r.ets, 3)}</strong></div>
           <div>Freq Bias: <strong>${fmtNum(hit.r.fbias, 2)}</strong></div>
-          <div>FSS: <strong>${fmtNum(hit.r.fss, 3)}</strong> · N=${hit.r.cases}</div>`;
+          <div>FSS: <strong>${fmtNum(hit.r.fss, 3)}</strong> · ${caseLine}</div>`;
         scTip.style.left = `${Math.min(r.width - 185, Math.max(8, hit.px + 10))}px`;
         scTip.style.top = `${Math.max(8, hit.py - 28)}px`;
         scTip.classList.remove('hidden');
@@ -2837,12 +2986,16 @@
         for (let i = 0; i < 7; i++) { const d = Math.abs(decaySeriesMeta.sx(i) - mx); if (d < bestD) { bestD = d; bestIdx = i; } }
         const digits = state.decayMetric === 'fbias' ? 2 : 3;
         const ranked = decaySeriesMeta.series
-          .map(({ m, pts }) => ({ m, val: pts[bestIdx].val, cases: pts[bestIdx].cases }))
+          .map(({ m, pts }) => ({ m, ...pts[bestIdx] }))
           .filter(x => x.val != null)
           .sort((a, b) => state.decayMetric === 'mae' ? a.val - b.val : state.decayMetric === 'fbias' ? Math.abs(a.val - 1) - Math.abs(b.val - 1) : state.decayMetric === 'bias' ? Math.abs(a.val) - Math.abs(b.val) : b.val - a.val);
         if (!ranked.length) { dcTip.classList.add('hidden'); return; }
         dcTip.innerHTML = `<div style="font-weight:700;color:#7dd3fc;margin-bottom:4px;">${LEADS[bestIdx].label} (${LEADS[bestIdx].fhr})</div>` +
-          ranked.map(x => `<div style="display:flex;justify-content:space-between;gap:10px;"><span><span class="dot" style="background:${x.m.color};margin-right:5px;"></span>${x.m.label}</span><span><strong>${x.val.toFixed(digits)}</strong> <span style="color:#64748b;font-size:10px;">(${x.cases})</span></span></div>`).join('');
+          ranked.map(x => {
+            const cTxt = x.isMatched ? `${x.cases}/${x.refN}` : `${x.cases}`;
+            const cCol = x.isPartial ? '#fbbf24' : '#64748b';
+            return `<div style="display:flex;justify-content:space-between;gap:10px;"><span><span class="dot" style="background:${x.m.color};margin-right:5px;"></span>${x.m.label}</span><span><strong>${x.val.toFixed(digits)}</strong> <span style="color:${cCol};font-size:10px;">(${cTxt})</span></span></div>`;
+          }).join('');
         dcTip.style.left = `${Math.min(r.width - 205, Math.max(8, decaySeriesMeta.sx(bestIdx) + 12))}px`;
         dcTip.style.top = '12px';
         dcTip.classList.remove('hidden');
