@@ -151,16 +151,60 @@ def fetch_stage4_24h(valid_end_utc: datetime) -> np.ndarray:
 # Official: WPC, NDFD, NBM
 # ---------------------------------------------------------------------------
 def fetch_wpc_24h(init_utc: datetime, lead_day: int) -> np.ndarray:
-    """Sum four 6-hourly WPC 2.5km p06m GRIB files for Days 1-7."""
-    wpc_stamp = (init_utc + timedelta(hours=12)).strftime("%Y%m%d%H")
+    """Sum four 6-hourly WPC p06m GRIB files for Days 1-7 with 5km and 06Z/18Z fallbacks."""
+    primary_dt = init_utc + timedelta(hours=12)  # 12Z for 00Z cycle, 00Z for 12Z cycle
+    prior_dt = init_utc + timedelta(hours=6)     # 06Z fallback for 12Z, 18Z fallback for 00Z
+    primary_stamp = primary_dt.strftime("%Y%m%d%H")
+    prior_stamp = prior_dt.strftime("%Y%m%d%H")
     start_f = (lead_day - 1) * 24 + 6
+
     total = None
     with tempfile.TemporaryDirectory() as tmp:
         tmpdir = Path(tmp)
         for fh in range(start_f, start_f + 24, 6):
-            url = f"https://ftp-wpc.ncep.noaa.gov/2p5km_qpf/p06m_{wpc_stamp}f{fh:03d}.grb"
-            vals, lon, lat, _ = _download_grib_field(url, tmpdir)
-            grid = regrid_to_conus(vals * MM_TO_IN, lon, lat, max_dist_deg=0.1)
+            prior_fh = fh + 6
+            candidates = [
+                (
+                    f"https://ftp-wpc.ncep.noaa.gov/2p5km_qpf/p06m_{primary_stamp}f{fh:03d}.grb",
+                    0.10,
+                    "2.5km primary",
+                ),
+                (
+                    f"https://ftp-wpc.ncep.noaa.gov/5km_qpf/p06m_{primary_stamp}f{fh:03d}.grb",
+                    0.15,
+                    f"5km {primary_dt:%HZ} fallback",
+                ),
+                (
+                    f"https://ftp-wpc.ncep.noaa.gov/2p5km_qpf/p06m_{prior_stamp}f{prior_fh:03d}.grb",
+                    0.10,
+                    f"2.5km {prior_dt:%HZ} fallback",
+                ),
+                (
+                    f"https://ftp-wpc.ncep.noaa.gov/5km_qpf/p06m_{prior_stamp}f{prior_fh:03d}.grb",
+                    0.15,
+                    f"5km {prior_dt:%HZ} fallback",
+                ),
+            ]
+
+            grid = None
+            last_err = None
+            for idx, (url, max_dist, label) in enumerate(candidates):
+                try:
+                    vals, lon, lat, _ = _download_grib_field(url, tmpdir)
+                    grid = regrid_to_conus(vals * MM_TO_IN, lon, lat, max_dist_deg=max_dist)
+                    if idx > 0:
+                        print(
+                            f"    [WPC fallback] D{lead_day} {primary_stamp}f{fh:03d} missing -> "
+                            f"used {label} ({Path(url).name})",
+                            flush=True,
+                        )
+                    break
+                except Exception as exc:
+                    last_err = exc
+
+            if grid is None:
+                raise RuntimeError(f"All WPC QPF sources failed for {primary_stamp}f{fh:03d}: {last_err}")
+
             if total is None:
                 total = grid
             else:
