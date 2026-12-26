@@ -412,6 +412,11 @@
       height: 100%;
       display: block;
     }
+    #canvas-base, #canvas-overlay, #canvas-side-model, #canvas-side-obs, [id^="grid-canvas-"] {
+      image-rendering: -moz-crisp-edges;
+      image-rendering: crisp-edges;
+      image-rendering: pixelated;
+    }
     .map-side-grid {
       width: 100%;
       display: grid;
@@ -1665,6 +1670,7 @@
       off.width = GRID_W;
       off.height = GRID_H;
       const ctx = off.getContext('2d', { willReadFrequently: true });
+      ctx.imageSmoothingEnabled = false;
       ctx.drawImage(bmp, 0, 0, GRID_W, GRID_H);
       bmp.close();
       const rgba = ctx.getImageData(0, 0, GRID_W, GRID_H).data;
@@ -2348,12 +2354,18 @@
 
     function renderBordersRegionCrosshair(canvas) {
       if (!canvas) return;
-      const W = 960, H = 600;
-      if (canvas.width !== W || canvas.height !== H) {
-        canvas.width = W;
-        canvas.height = H;
+      const rect = canvas.getBoundingClientRect();
+      const W = rect.width >= 20 ? Math.round(rect.width) : 960;
+      const H = rect.height >= 20 ? Math.round(rect.height) : 600;
+      const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+      const targetW = Math.round(W * dpr);
+      const targetH = Math.round(H * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
       }
       const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       const vp = getActiveViewport();
       const lonSpan = vp.lonMax - vp.lonMin;
@@ -2362,8 +2374,8 @@
       // State outlines
       if (usStateFeatures) {
         ctx.save();
-        ctx.strokeStyle = 'rgba(203, 213, 225, 0.42)';
-        ctx.lineWidth = state.zoomRegion ? 1.3 : 1.0;
+        ctx.strokeStyle = 'rgba(203, 213, 225, 0.45)';
+        ctx.lineWidth = state.zoomRegion ? 1.15 : 0.85;
         traceFeaturesOnCtx(ctx, usStateFeatures, W, H, vp);
         ctx.stroke();
         ctx.restore();
@@ -3994,7 +4006,20 @@
       });
 
       window.addEventListener('resize', () => {
-        if (state.view === 'scorecard') renderScorecardView();
+        if (state.view === 'scorecard') {
+          renderScorecardView();
+        } else if (state.view === 'map') {
+          if (state.mapMode === 'side') {
+            renderBordersRegionCrosshair(document.getElementById('canvas-side-borders-1'));
+            renderBordersRegionCrosshair(document.getElementById('canvas-side-borders-2'));
+          } else {
+            renderBordersRegionCrosshair(document.getElementById('canvas-borders'));
+          }
+        } else if (state.view === 'grid') {
+          for (let i = 0; i < state.gridCount; i++) {
+            renderBordersRegionCrosshair(document.getElementById(`grid-borders-${i}`));
+          }
+        }
       });
     }
 
