@@ -2595,7 +2595,9 @@
 
     function updateSwipeClip() {
       const pct = (state.swipePos * 100).toFixed(2);
-      document.getElementById('canvas-overlay').style.clipPath = `inset(0 ${(100 - state.swipePos * 100).toFixed(2)}% 0 0)`;
+      const rightPct = (100 - state.swipePos * 100).toFixed(2);
+      document.getElementById('canvas-overlay').style.clipPath = `inset(0 ${rightPct}% 0 0)`;
+      document.getElementById('canvas-base').style.clipPath = `inset(0 0 0 ${pct}%)`;
       document.getElementById('swipe-divider').style.left = `${pct}%`;
     }
 
@@ -2684,6 +2686,8 @@
             tagL.textContent = `${m.label} · ${leadLbl} (${accumLbl})`;
             updateSwipeClip();
           } else {
+            baseC.style.clipPath = '';
+            overC.style.clipPath = '';
             renderFieldToCanvas(baseC, fcstDisp, false);
             overC.classList.add('hidden');
             div.classList.add('hidden');
@@ -2691,6 +2695,8 @@
             tagL.textContent = `${m.label} · ${leadLbl} (${accumLbl}) · Forecast Only`;
           }
         } else {
+          baseC.style.clipPath = '';
+          overC.style.clipPath = '';
           overC.classList.add('hidden');
           div.classList.add('hidden');
           tagR.classList.add('hidden');
