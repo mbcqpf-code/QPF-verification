@@ -1,0 +1,4099 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WPC QPF Verification &amp; Visual Archive</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #070c17;
+      --bg-panel: #0e1628;
+      --bg-card: #121c31;
+      --bg-elev: #182540;
+      --border: #1e2d4a;
+      --border-hi: #2d4269;
+      --text: #e2e8f0;
+      --text-dim: #94a3b8;
+      --text-mute: #64748b;
+      --accent: #38bdf8;
+      --accent-dim: rgba(56, 189, 248, 0.16);
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --indigo: #818cf8;
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.4;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #263656; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #38507d; }
+
+    .mono { font-family: var(--font-mono); }
+    .hidden { display: none !important; }
+    .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+    /* ===== TOP HEADER & CONTROLS ===== */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(9, 14, 26, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .top-bar {
+      max-width: 1840px;
+      margin: 0 auto;
+      padding: 0 14px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #082f49;
+      flex-shrink: 0;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+    }
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-live {
+      background: rgba(52, 211, 153, 0.12);
+      color: var(--emerald);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+    }
+    .badge-demo {
+      background: rgba(251, 191, 36, 0.12);
+      color: var(--amber);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+    }
+    .badge-domain {
+      background: rgba(56, 189, 248, 0.1);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.24);
+    }
+    .badge-anchor {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      margin-left: 4px;
+    }
+
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      background: var(--bg-panel);
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-dim);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .nav-tab:hover { color: #f8fafc; }
+    .nav-tab.active {
+      background: var(--bg-elev);
+      color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--border-hi);
+    }
+
+    .ctrl-bar {
+      border-top: 1px solid var(--border);
+      background: rgba(12, 19, 34, 0.85);
+    }
+    .ctrl-inner {
+      max-width: 1840px;
+      margin: 0 auto;
+      padding: 6px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .ctrl-lbl {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-mute);
+    }
+
+    .seg {
+      display: inline-flex;
+      align-items: center;
+      background: #09101f;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.12s;
+      white-space: nowrap;
+    }
+    .seg-btn:hover:not(:disabled) { color: #f8fafc; background: rgba(148, 163, 184, 0.1); }
+    .seg-btn:disabled { opacity: 0.32; cursor: not-allowed; }
+    .seg-btn.active { background: var(--accent); color: #082f49; font-weight: 700; }
+    .seg-btn.wets-pill {
+      color: #a5b4fc;
+      border: 1px solid rgba(129, 140, 248, 0.35);
+      background: rgba(129, 140, 248, 0.10);
+      font-weight: 700;
+    }
+    .seg-btn.wets-pill:hover:not(:disabled) { color: #e0e7ff; background: rgba(129, 140, 248, 0.22); }
+    .seg-btn.wets-pill.active {
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      color: #082f49;
+      border-color: transparent;
+      box-shadow: 0 0 10px rgba(129, 140, 248, 0.45);
+    }
+
+    .select-box {
+      background: #09101f;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      outline: none;
+      cursor: pointer;
+    }
+    .select-box:focus { border-color: var(--accent); }
+
+    .btn-outline {
+      background: #0b1324;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.12s;
+      white-space: nowrap;
+    }
+    .btn-outline:hover:not(:disabled) { border-color: var(--accent); color: #fff; background: #12203b; }
+    .btn-outline:disabled { opacity: 0.35; cursor: not-allowed; }
+    .btn-outline.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: #7dd3fc;
+      font-weight: 700;
+    }
+
+    /* ===== MAIN LAYOUT ===== */
+    main {
+      max-width: 1840px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 10px 14px 18px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      overflow: hidden;
+    }
+    .card-hd {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(10, 16, 30, 0.55);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* ===== TAB 1: MAP VIEWER (TIGHT ABOVE-THE-FOLD) ===== */
+    .map-layout {
+      display: grid;
+      grid-template-columns: 236px minmax(0, 1fr);
+      gap: 10px;
+      align-items: start;
+    }
+
+    .sidebar {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 116px);
+      overflow: hidden;
+    }
+    .sidebar-hd {
+      padding: 8px 11px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+    .sidebar-body {
+      padding: 6px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .group-hd {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-mute);
+      padding: 7px 7px 3px;
+    }
+    .model-btn {
+      width: 100%;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      border-radius: 7px;
+      padding: 5px 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+      text-align: left;
+      transition: all 0.12s;
+    }
+    .model-btn:hover:not(:disabled) { background: rgba(148, 163, 184, 0.08); }
+    .model-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .model-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.42);
+      color: #f8fafc;
+      font-weight: 700;
+    }
+
+    .score-chip {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+    .chip-hi { background: rgba(52, 211, 153, 0.15); color: var(--emerald); }
+    .chip-mid { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; }
+    .chip-lo { background: rgba(251, 191, 36, 0.16); color: var(--amber); }
+    .chip-na { background: rgba(100, 116, 139, 0.15); color: var(--text-mute); }
+
+    .stage-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .map-stage-body {
+      background: #070d1a;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .map-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      max-height: calc(100vh - 305px);
+      max-width: calc((100vh - 305px) * 1.6);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #08101f;
+      cursor: crosshair;
+      user-select: none;
+    }
+    .map-frame canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #canvas-base, #canvas-overlay, #canvas-side-model, #canvas-side-obs, [id^="grid-canvas-"] {
+      image-rendering: -moz-crisp-edges;
+      image-rendering: crisp-edges;
+      image-rendering: pixelated;
+    }
+    .map-side-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .map-side-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      max-height: calc(100vh - 315px);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #08101f;
+      cursor: crosshair;
+      user-select: none;
+    }
+    .map-side-box canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .map-tag {
+      position: absolute;
+      top: 8px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(7, 12, 23, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      pointer-events: none;
+      z-index: 12;
+    }
+    .map-tag-left { left: 8px; color: #f8fafc; }
+    .map-tag-right { right: 8px; color: var(--emerald); border-color: rgba(52, 211, 153, 0.3); }
+
+    .map-error-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(7, 12, 23, 0.82);
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      text-align: center;
+      padding: 16px;
+      z-index: 14;
+      pointer-events: none;
+    }
+
+    .swipe-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.85);
+      cursor: ew-resize;
+      z-index: 15;
+      touch-action: none;
+    }
+    .swipe-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #0b1324;
+      border: 2px solid var(--accent);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .map-footer {
+      padding: 7px 12px;
+      border-top: 1px solid var(--border);
+      background: rgba(9, 14, 26, 0.72);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .cursor-hud {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .colorbar-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 340px;
+      flex: 0 1 560px;
+    }
+    .colorbar-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .colorbar-strip {
+      flex: 1;
+      height: 11px;
+      border-radius: 3px;
+      overflow: hidden;
+      display: flex;
+      border: 1px solid var(--border-hi);
+    }
+    .colorbar-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 8.5px;
+      color: var(--text-dim);
+      gap: 2px;
+    }
+
+    /* KPI Strip + dProg/dt Row */
+    .bottom-metrics-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+      gap: 10px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+    }
+    .kpi-lbl {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text-mute);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .kpi-val {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+    .kpi-sub { font-size: 9px; font-family: var(--font-mono); color: #a5b4fc; margin-top: 2px; }
+
+    .dprog-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .dprog-bars {
+      display: grid;
+      gap: 5px;
+      align-items: end;
+      height: 52px;
+      margin-top: 4px;
+    }
+    .dprog-col {
+      border: none;
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      cursor: pointer;
+      padding: 0;
+    }
+    .dprog-col:disabled { opacity: 0.3; cursor: not-allowed; }
+    .dprog-bar {
+      width: 100%;
+      border-radius: 3px 3px 0 0;
+      transition: all 0.15s;
+    }
+
+    /* ===== TAB 2: MULTI-PANEL COMPARE (2x2 & 3x2) ===== */
+    .compare-grid {
+      display: grid;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .compare-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .compare-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .panel-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .panel-card.obs-card { border-color: rgba(52, 211, 153, 0.45); }
+    .panel-hd {
+      padding: 6px 9px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(9, 14, 26, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .panel-canvas-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: #08101f;
+      cursor: crosshair;
+      user-select: none;
+    }
+    .panel-canvas-wrap canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* ===== TAB 3: SCORECARD & TRENDS ===== */
+    .sc-stack { display: flex; flex-direction: column; gap: 12px; }
+    .sc-toolbar {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 14px;
+    }
+    .sc-top-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+      gap: 12px;
+      align-items: stretch;
+    }
+    .table-wrap { overflow-x: auto; max-height: 430px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: #0d1527;
+      border-bottom: 1px solid var(--border);
+      padding: 7px 8px;
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-dim);
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+    }
+    thead th:hover { color: var(--accent); }
+    tbody td {
+      padding: 6px 8px;
+      border-bottom: 1px solid rgba(30, 45, 74, 0.55);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      white-space: nowrap;
+    }
+    tbody tr { cursor: pointer; transition: background 0.1s; }
+    tbody tr:hover { background: rgba(56, 189, 248, 0.08); }
+    tbody tr.active-row { background: rgba(56, 189, 248, 0.14); }
+
+    /* Consistency Bars */
+    .cons-cell { display: inline-flex; flex-direction: column; gap: 2px; min-width: 44px; }
+    .cons-bar-bg { width: 44px; height: 4px; border-radius: 999px; background: #1e293b; overflow: hidden; }
+    .cons-bar-fill { height: 100%; border-radius: 999px; }
+
+    /* Dynamic wETS Weight Mix Bar */
+    .wets-mix-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(8, 13, 26, 0.55);
+      font-family: var(--font-mono);
+      font-size: 10px;
+    }
+    .wets-mix-bar {
+      display: flex;
+      width: 150px;
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #0f172a;
+      border: 1px solid var(--border-hi);
+      flex-shrink: 0;
+    }
+    .wets-mix-seg { height: 100%; transition: width 0.2s; }
+    .wets-mix-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--text-dim); }
+    .wets-cell {
+      cursor: help;
+      border-bottom: 1px dotted rgba(129, 140, 248, 0.55);
+      color: #a5b4fc;
+      font-weight: 700;
+    }
+
+    .anchor-warn {
+      padding: 9px 12px;
+      background: rgba(251, 191, 36, 0.10);
+      border-bottom: 1px solid rgba(251, 191, 36, 0.3);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: #fde68a;
+    }
+
+    .chart-box { position: relative; width: 100%; height: 295px; }
+    .chart-box canvas { width: 100%; height: 100%; display: block; }
+    .chart-tip {
+      position: absolute;
+      z-index: 30;
+      pointer-events: none;
+      background: rgba(7, 12, 23, 0.96);
+      border: 1px solid var(--border-hi);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+      line-height: 1.45;
+    }
+
+    .chips-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(9, 14, 26, 0.4);
+    }
+    .m-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0a1222;
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .m-chip:hover { border-color: var(--border-hi); color: #fff; }
+    .m-chip.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #f8fafc;
+      font-weight: 600;
+    }
+
+    .reg-snap-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      padding: 10px 12px;
+    }
+    .reg-tile {
+      border: 1px solid var(--border);
+      background: #0b1324;
+      border-radius: 8px;
+      padding: 7px 9px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .reg-tile:hover { border-color: var(--accent); background: #101d36; }
+    .reg-tile.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    /* Shortcuts Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(4, 8, 18, 0.72);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hi);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 400px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+    .kbd {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: #09101f;
+      border: 1px solid var(--border-hi);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent);
+    }
+
+    @media (max-width: 1200px) {
+      .bottom-metrics-row, .sc-top-grid { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .reg-snap-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 960px) {
+      .map-layout { grid-template-columns: 1fr; }
+      .sidebar { max-height: 220px; }
+      .map-frame { max-height: none; max-width: 100%; }
+      .compare-grid.cols-2, .compare-grid.cols-3 { grid-template-columns: 1fr; }
+      .map-side-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== HEADER & CONTROL BAR ==================== -->
+  <header>
+    <div class="top-bar">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/>
+            <path d="M16 14v5"/><path d="M8 14v5"/><path d="M12 16v5"/>
+          </svg>
+        </div>
+        <span class="brand-title">WPC QPF Verification &amp; Archive</span>
+        <span id="status-badge" class="pill-badge badge-demo">● LOADING…</span>
+        <span id="domain-badge" class="pill-badge badge-domain">CONUS Land</span>
+      </div>
+
+      <nav class="nav-tabs">
+        <button id="tab-map" class="nav-tab active" onclick="setView('map')">Map Viewer</button>
+        <button id="tab-grid" class="nav-tab" onclick="setView('grid')">Multi-Panel Compare</button>
+        <button id="tab-scorecard" class="nav-tab" onclick="setView('scorecard')">Scorecard &amp; Trends</button>
+      </nav>
+
+      <button class="btn-outline" onclick="toggleShortcutsModal(true)" title="Keyboard Shortcuts (?)">
+        <span>?</span><span style="font-family:var(--font-sans);">Shortcuts</span>
+      </button>
+    </div>
+
+    <div class="ctrl-bar">
+      <div class="ctrl-inner">
+        <!-- Shift Filter -->
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">Shift</span>
+          <div class="seg">
+            <button id="shift-ALL" class="seg-btn active" onclick="setShiftFilter('ALL')">All</button>
+            <button id="shift-12Z-12Z" class="seg-btn" onclick="setShiftFilter('12Z-12Z')">12Z-12Z</button>
+            <button id="shift-00Z-00Z" class="seg-btn" onclick="setShiftFilter('00Z-00Z')">00Z-00Z</button>
+          </div>
+        </div>
+
+        <!-- Accumulation Period (24h / 48h / 72h Storm Total) -->
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">Accum</span>
+          <div class="seg">
+            <button id="accum-1" class="seg-btn active" onclick="setAccumDays(1)" title="24-hour QPF [1]">24h</button>
+            <button id="accum-2" class="seg-btn" onclick="setAccumDays(2)" title="48-hour Same-Init Storm Total [2]">48h</button>
+            <button id="accum-3" class="seg-btn" onclick="setAccumDays(3)" title="72-hour Same-Init Storm Total [3]">72h</button>
+          </div>
+        </div>
+
+        <!-- Valid Period Selector -->
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">Valid</span>
+          <button class="btn-outline" style="padding:3px 7px;" onclick="stepPeriod(1)" title="Previous Valid Period ([)">&lt;</button>
+          <select id="period-select" class="select-box" onchange="setPeriodById(this.value)"></select>
+          <button class="btn-outline" style="padding:3px 7px;" onclick="stepPeriod(-1)" title="Next Valid Period (])">&gt;</button>
+        </div>
+
+        <!-- Lead Pills + dProg/dt Loop -->
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">Lead</span>
+          <div id="lead-pills" class="seg"></div>
+          <button id="loop-btn" class="btn-outline" onclick="toggleLoop()" title="Animate dProg/dt [Space]">
+            <span id="loop-icon">▶</span><span>dProg/dt</span>
+          </button>
+        </div>
+
+        <!-- WPC Region Selector + Zoom -->
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">Region</span>
+          <select id="region-select" class="select-box" onchange="setRegion(this.value)"></select>
+          <button id="ctrl-zoom-btn" class="btn-outline" onclick="toggleZoomRegion()" title="Zoom Map to Region [Z]">Zoom</button>
+        </div>
+
+        <!-- Threshold Pills (including wETS) -->
+        <div class="ctrl-group" style="margin-left:auto;">
+          <span class="ctrl-lbl">Thresh</span>
+          <div id="thresh-pills" class="seg"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main>
+
+    <!-- ==================== TAB 1: MAP VIEWER ==================== -->
+    <section id="view-map" class="map-layout">
+      <!-- Left Model Sidebar -->
+      <aside class="sidebar">
+        <div class="sidebar-hd">
+          <span>Models</span>
+          <span id="sidebar-metric-tag" class="mono" style="color:#7dd3fc;">ETS @ 0.25"</span>
+        </div>
+        <div id="model-list" class="sidebar-body"></div>
+      </aside>
+
+      <!-- Map + KPIs + dProg/dt -->
+      <div class="stage-col">
+        <div class="card">
+          <div class="card-hd">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;">
+              <span id="map-model-pill" class="pill-badge badge-domain" style="font-size:11px;font-weight:700;">WPC</span>
+              <span id="map-title-text" class="mono" style="font-size:12px;color:#e2e8f0;">24-hr QPF</span>
+              <span id="map-verif-pill" class="pill-badge badge-live">Verified</span>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <!-- Display-Only Contour Smoothing Toggle -->
+              <div class="seg" title="Display-only float smoothing before WPC color binning (metrics &amp; hover always raw) [S]">
+                <button id="smooth-auto" class="seg-btn active" onclick="setSmoothMode('auto')">Auto</button>
+                <button id="smooth-smooth" class="seg-btn" onclick="setSmoothMode('smooth')">Smooth</button>
+                <button id="smooth-raw" class="seg-btn" onclick="setSmoothMode('raw')">Raw</button>
+              </div>
+
+              <button id="map-zoom-btn" class="btn-outline" onclick="toggleZoomRegion()" title="Zoom to selected WPC region [Z]">Zoom Region (Z)</button>
+
+              <!-- Map Compare Mode -->
+              <div class="seg">
+                <button id="mode-swipe" class="seg-btn active" onclick="setMapMode('swipe')">Swipe Compare</button>
+                <button id="mode-side" class="seg-btn" onclick="setMapMode('side')">Side-by-Side</button>
+                <button id="mode-diff" class="seg-btn" onclick="setMapMode('diff')">Bias / Diff</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="map-stage-body">
+            <!-- Single Frame (Swipe & Bias/Diff) -->
+            <div id="map-single-wrap" class="map-frame">
+              <canvas id="canvas-base"></canvas>
+              <canvas id="canvas-overlay"></canvas>
+              <canvas id="canvas-borders" style="pointer-events:none;z-index:10;"></canvas>
+              <div id="map-tag-left" class="map-tag map-tag-left">WPC · D1</div>
+              <div id="map-tag-right" class="map-tag map-tag-right">Stage IV Observed</div>
+              <div id="swipe-divider" class="swipe-divider" style="left:50%;">
+                <div class="swipe-knob">⇄</div>
+              </div>
+              <div id="map-error-box" class="map-error-overlay hidden"></div>
+            </div>
+
+            <!-- Dual Frame (Side-by-Side) -->
+            <div id="map-side-wrap" class="map-side-grid hidden">
+              <div id="side-left-box" class="map-side-box">
+                <canvas id="canvas-side-model"></canvas>
+                <canvas id="canvas-side-borders-1" style="pointer-events:none;z-index:10;"></canvas>
+                <div id="side-tag-model" class="map-tag map-tag-left">WPC · D1</div>
+              </div>
+              <div id="side-right-box" class="map-side-box">
+                <canvas id="canvas-side-obs"></canvas>
+                <canvas id="canvas-side-borders-2" style="pointer-events:none;z-index:10;"></canvas>
+                <div class="map-tag map-tag-right">Stage IV Observed</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Integrated Footer: Hover HUD + Colorbar -->
+          <div class="map-footer">
+            <div id="cursor-hud" class="cursor-hud">
+              <span>Hover map to inspect Lat/Lon, Forecast, Stage IV &amp; Diff</span>
+            </div>
+            <div class="colorbar-box">
+              <div class="colorbar-top">
+                <div id="diff-palette-toggle" class="seg hidden">
+                  <button id="diff-pal-bt" class="seg-btn active" onclick="setDiffPalette('bt')" title="Brown (Dry) – Teal (Wet)">Brn–Teal</button>
+                  <button id="diff-pal-rb" class="seg-btn" onclick="setDiffPalette('rb')" title="Red (Dry) – Blue (Wet)">Red–Blue</button>
+                </div>
+                <div id="colorbar-strip" class="colorbar-strip"></div>
+              </div>
+              <div id="colorbar-ticks" class="colorbar-ticks"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6 KPI Cards + dProg/dt Bar -->
+        <div class="bottom-metrics-row">
+          <div id="kpi-strip" class="kpi-grid"></div>
+          <div class="dprog-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <strong style="font-size:11.5px;">dProg/dt Convergence</strong>
+              <span id="dprog-subtitle" class="mono" style="font-size:10px;color:var(--text-dim);">WPC · CONUS</span>
+            </div>
+            <div id="dprog-bars" class="dprog-bars"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: MULTI-PANEL COMPARE ==================== -->
+    <section id="view-grid" class="hidden">
+      <div class="sc-toolbar">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <strong style="font-size:13px;">Multi-Panel Compare</strong>
+          <span id="grid-subtitle" class="mono" style="font-size:11px;color:var(--text-dim);"></span>
+          <div class="seg">
+            <button id="grid-layout-4" class="seg-btn active" onclick="setGridCount(4)">4-Panel (2×2)</button>
+            <button id="grid-layout-6" class="seg-btn" onclick="setGridCount(6)">6-Panel (3×2)</button>
+          </div>
+          <div class="seg">
+            <button id="grid-mode-qpf" class="seg-btn active" onclick="setGridDisplayMode('qpf')">QPF</button>
+            <button id="grid-mode-diff" class="seg-btn" onclick="setGridDisplayMode('diff')">Bias / Diff</button>
+          </div>
+        </div>
+        <div id="grid-cursor-hud" class="mono" style="font-size:11px;color:var(--text-dim);">
+          Hover any panel for synced crosshair readout
+        </div>
+      </div>
+
+      <div id="compare-grid" class="compare-grid cols-2"></div>
+    </section>
+
+    <!-- ==================== TAB 3: SCORECARD & TRENDS ==================== -->
+    <section id="view-scorecard" class="sc-stack hidden">
+      <!-- Scorecard Control Strip -->
+      <div class="sc-toolbar">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+          <div class="ctrl-group">
+            <span class="ctrl-lbl">Window</span>
+            <div id="window-pills" class="seg"></div>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-lbl">Match</span>
+            <select id="match-select" class="select-box" onchange="setMatchModel(this.value)"></select>
+            <button id="full-match-btn" class="btn-outline" onclick="toggleFullMatchOnly()" title="Hide models with partial coverage of the anchor model's cases">Full Match Only</button>
+          </div>
+        </div>
+        <div id="scorecard-meta" class="mono" style="font-size:11px;color:var(--text-dim);"></div>
+      </div>
+
+      <!-- Ranked Table + Scatter Plot -->
+      <div class="sc-top-grid">
+        <div class="card">
+          <div class="card-hd">
+            <div>
+              <strong id="sc-table-title" style="font-size:13px;">Ranked Model Scorecard</strong>
+              <div id="sc-table-sub" class="mono" style="font-size:11px;color:#94a3b8;">Click any row to inspect on map</div>
+            </div>
+            <div id="sc-match-note" class="mono" style="font-size:11px;color:#94a3b8;"></div>
+          </div>
+          <div id="sc-anchor-warn" class="anchor-warn hidden"></div>
+          <div id="wets-mix-bar" class="wets-mix-wrap hidden"></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th onclick="sortScorecard('rank')">#</th>
+                  <th onclick="sortScorecard('label')">Model</th>
+                  <th onclick="sortScorecard('group')">Group</th>
+                  <th id="th-ets" onclick="sortScorecard('ets')">ETS</th>
+                  <th onclick="sortScorecard('wets')" title="Balanced Weighted ETS (Δt·√t) across all 8 thresholds — hover cells for dynamic weight breakdown">wETS</th>
+                  <th onclick="sortScorecard('top3Pct')" title="% of ranked cases finished in the Top 3 models (skips dry/all-zero days &amp; days with &lt;6 models)">Top 3</th>
+                  <th onclick="sortScorecard('bot3Pct')" title="% of ranked cases finished in the Bottom 3 models (skips dry/all-zero days &amp; days with &lt;6 models)">Bot 3</th>
+                  <th id="th-fbias" onclick="sortScorecard('fbias')">Freq Bias</th>
+                  <th onclick="sortScorecard('pod')">POD</th>
+                  <th onclick="sortScorecard('far')">FAR</th>
+                  <th id="th-fss" onclick="sortScorecard('fss')">FSS</th>
+                  <th onclick="sortScorecard('mae')">MAE</th>
+                  <th onclick="sortScorecard('bias')">Bias</th>
+                  <th onclick="sortScorecard('cases')">Cases</th>
+                </tr>
+              </thead>
+              <tbody id="scorecard-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;">
+          <div class="card-hd">
+            <div>
+              <strong id="scatter-title" style="font-size:13px;">ETS vs. Frequency Bias</strong>
+              <div style="font-size:11px;color:#94a3b8;">Dashed line = ideal Freq Bias (1.00) · Hover points</div>
+            </div>
+          </div>
+          <div class="chart-box" style="flex:1;min-height:320px;padding:8px;">
+            <canvas id="canvas-scatter"></canvas>
+            <div id="scatter-tooltip" class="chart-tip hidden"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lead-Time Decay (D1 -> D7) -->
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <strong id="decay-title" style="font-size:13px;">Lead-Time Decay (D1 → D7)</strong>
+            <div id="decay-subtitle" class="mono" style="font-size:11px;color:#94a3b8;">Click any lead day to inspect</div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <div class="seg">
+              <button class="seg-btn" onclick="applyDecayPreset('core')">Core</button>
+              <button class="seg-btn" onclick="applyDecayPreset('ai_vs_phys')">AI vs Physics</button>
+              <button class="seg-btn" onclick="applyDecayPreset('official_ens')">Official + Ens</button>
+              <button class="seg-btn" onclick="applyDecayPreset('cams')">CAMs</button>
+            </div>
+            <div class="seg">
+              <button id="decay-metric-wets" class="seg-btn" onclick="setDecayMetric('wets')">wETS</button>
+              <button id="decay-metric-ets" class="seg-btn active" onclick="setDecayMetric('ets')">ETS</button>
+              <button id="decay-metric-fbias" class="seg-btn" onclick="setDecayMetric('fbias')">Freq Bias</button>
+              <button id="decay-metric-fss" class="seg-btn" onclick="setDecayMetric('fss')">FSS</button>
+              <button id="decay-metric-mae" class="seg-btn" onclick="setDecayMetric('mae')">MAE</button>
+              <button id="decay-metric-bias" class="seg-btn" onclick="setDecayMetric('bias')">Mean Bias</button>
+            </div>
+          </div>
+        </div>
+        <div id="decay-model-chips" class="chips-bar"></div>
+        <div class="chart-box" style="height:280px;padding:8px;">
+          <canvas id="canvas-decay"></canvas>
+          <div id="decay-tooltip" class="chart-tip hidden"></div>
+        </div>
+      </div>
+
+      <!-- 10-Region WPC Breakdown -->
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <strong id="region-snap-title" style="font-size:13px;">Regional Breakdown</strong>
+            <div style="font-size:11px;color:#94a3b8;">Click any region tile to switch active verification domain</div>
+          </div>
+        </div>
+        <div id="region-snap-grid" class="reg-snap-grid"></div>
+      </div>
+
+      <!-- Rolling Trend Chart -->
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <strong id="trend-title" style="font-size:13px;">Rolling Trend</strong>
+            <div id="trend-subtitle" class="mono" style="font-size:11px;color:#94a3b8;">Per-period verification over selected window</div>
+          </div>
+          <div class="seg">
+            <button id="trend-metric-wets" class="seg-btn" onclick="setTrendMetric('wets')">wETS</button>
+            <button id="trend-metric-ets" class="seg-btn active" onclick="setTrendMetric('ets')">ETS</button>
+            <button id="trend-metric-fbias" class="seg-btn" onclick="setTrendMetric('fbias')">Freq Bias</button>
+            <button id="trend-metric-fss" class="seg-btn" onclick="setTrendMetric('fss')">FSS</button>
+            <button id="trend-metric-mae" class="seg-btn" onclick="setTrendMetric('mae')">MAE</button>
+          </div>
+        </div>
+        <div id="trend-model-chips" class="chips-bar"></div>
+        <div class="chart-box" style="height:270px;padding:8px;">
+          <canvas id="canvas-trend"></canvas>
+          <div id="trend-tooltip" class="chart-tip hidden"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- SHORTCUTS MODAL -->
+  <div id="shortcuts-modal" class="modal-backdrop hidden" onclick="if(event.target===this) toggleShortcutsModal(false)">
+    <div class="modal-box">
+      <div class="card-hd">
+        <strong>Keyboard Shortcuts</strong>
+        <button class="btn-outline" onclick="toggleShortcutsModal(false)">Close</button>
+      </div>
+      <div style="padding:12px 14px;display:flex;flex-direction:column;gap:9px;font-size:12px;">
+        <div style="display:flex;justify-content:space-between;"><span>Step Lead Day (D1 ↔ D7)</span><span><span class="kbd">←</span> / <span class="kbd">→</span></span></div>
+        <div style="display:flex;justify-content:space-between;"><span>Next / Previous Model</span><span><span class="kbd">↑</span> / <span class="kbd">↓</span></span></div>
+        <div style="display:flex;justify-content:space-between;"><span>Previous / Next Valid Period</span><span><span class="kbd">[</span> / <span class="kbd">]</span></span></div>
+        <div style="display:flex;justify-content:space-between;"><span>Switch 24h / 48h / 72h Accum</span><span><span class="kbd">1</span> / <span class="kbd">2</span> / <span class="kbd">3</span></span></div>
+        <div style="display:flex;justify-content:space-between;"><span>Cycle Smoothing (Auto/Smooth/Raw)</span><span><span class="kbd">S</span></span></div>
+        <div style="display:flex;justify-content:space-between;"><span>Toggle Region Zoom</span><span><span class="kbd">Z</span></span></div>
+        <div style="display:flex;justify-content:space-between;"><span>Play / Pause dProg/dt Loop</span><span><span class="kbd">Space</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING wETS BREAKDOWN TOOLTIP -->
+  <div id="wets-tooltip" class="chart-tip hidden" style="position:fixed;z-index:80;pointer-events:none;min-width:225px;"></div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS, 18-BIN WPC SCALE, STEPPED DIFF PALETTES, REGIONS, MODELS
+    // =========================================================================
+    const GRID_W = 640, GRID_H = 400;
+    const LON_MIN = -126.0, LON_MAX = -66.0;
+    const LAT_MIN = 23.0, LAT_MAX = 50.0;
+    const NON_CONUS_FIPS = new Set(['02', '15', '60', '66', '69', '72', '78']);
+
+    const THRESHOLDS = ['0.01', '0.10', '0.25', '0.50', '1.00', '2.00', '3.00', '5.00'];
+    const WETS_DT = [0.01, 0.09, 0.15, 0.25, 0.50, 1.00, 1.00, 2.00];
+    const WETS_MULT = Object.fromEntries(
+      THRESHOLDS.map((t, i) => [t, WETS_DT[i] * Math.sqrt(parseFloat(t))])
+    );
+
+    const LEADS = [
+      { day: 1, label: 'Day 1', fhr: 'F12–36' },
+      { day: 2, label: 'Day 2', fhr: 'F36–60' },
+      { day: 3, label: 'Day 3', fhr: 'F60–84' },
+      { day: 4, label: 'Day 4', fhr: 'F84–108' },
+      { day: 5, label: 'Day 5', fhr: 'F108–132' },
+      { day: 6, label: 'Day 6', fhr: 'F132–156' },
+      { day: 7, label: 'Day 7', fhr: 'F156–180' },
+    ];
+
+    const SCORECARD_WINDOWS = [
+      { id: 'single', label: 'Single Case', days: 0 },
+      { id: '5d', label: '5d', days: 5 },
+      { id: '10d', label: '10d', days: 10 },
+      { id: '15d', label: '15d', days: 15 },
+      { id: '30d', label: '30d', days: 30 },
+      { id: '60d', label: '60d', days: 60 },
+      { id: '90d', label: '90d', days: 90 },
+      { id: 'all', label: 'All History', days: 99999 },
+    ];
+
+    // Official 18-Bin WPC QPF Color Curve (0.01" through 20.00"+)
+    const WPC_SCALE = [
+      { val: 0.01, lbl: '0.01', hex: '#a6f28f', rgb: [166, 242, 143] },
+      { val: 0.10, lbl: '0.10', hex: '#3dba3d', rgb: [61, 186, 61] },
+      { val: 0.25, lbl: '0.25', hex: '#1f7a1f', rgb: [31, 122, 31] },
+      { val: 0.50, lbl: '0.50', hex: '#24478f', rgb: [36, 71, 143] },
+      { val: 0.75, lbl: '0.75', hex: '#4d88ff', rgb: [77, 136, 255] },
+      { val: 1.00, lbl: '1.0',  hex: '#66b3ff', rgb: [102, 179, 255] },
+      { val: 1.25, lbl: '1.25', hex: '#80f2f2', rgb: [128, 242, 242] },
+      { val: 1.50, lbl: '1.5',  hex: '#9970d6', rgb: [153, 112, 214] },
+      { val: 1.75, lbl: '1.75', hex: '#9933ff', rgb: [153, 51, 255] },
+      { val: 2.00, lbl: '2.0',  hex: '#801a80', rgb: [128, 26, 128] },
+      { val: 2.50, lbl: '2.5',  hex: '#801a00', rgb: [128, 26, 0] },
+      { val: 3.00, lbl: '3.0',  hex: '#b32400', rgb: [179, 36, 0] },
+      { val: 4.00, lbl: '4.0',  hex: '#e64d19', rgb: [230, 77, 25] },
+      { val: 5.00, lbl: '5.0',  hex: '#f2851a', rgb: [242, 133, 26] },
+      { val: 7.00, lbl: '7.0',  hex: '#cc8a19', rgb: [204, 138, 25] },
+      { val: 10.0, lbl: '10',   hex: '#f2cf33', rgb: [242, 207, 51] },
+      { val: 15.0, lbl: '15',   hex: '#ffff33', rgb: [255, 255, 51] },
+      { val: 20.0, lbl: '20+',  hex: '#f7b3bd', rgb: [247, 179, 189] },
+    ];
+
+    // Stepped 13-bin Meteorological Diverging Bias/Diff Palettes (deadband +/- 0.05")
+    const DIFF_STEPS = [-2.5, -1.5, -1.0, -0.5, -0.25, -0.05, 0.05, 0.25, 0.5, 1.0, 1.5, 2.5];
+    const DIFF_PALETTES = {
+      bt: [
+        [84, 48, 5], [140, 81, 10], [191, 129, 45], [223, 194, 125], [246, 232, 195], [230, 212, 168],
+        null,
+        [199, 234, 229], [128, 205, 193], [53, 151, 143], [1, 102, 94], [0, 72, 68], [0, 48, 56],
+      ],
+      rb: [
+        [103, 0, 31], [178, 24, 43], [214, 96, 77], [244, 165, 130], [253, 219, 199], [240, 195, 175],
+        null,
+        [209, 229, 240], [146, 197, 222], [67, 147, 195], [33, 102, 172], [5, 68, 130], [5, 48, 97],
+      ],
+    };
+
+    const DEFAULT_REGIONS = [
+      { id: 'conus', label: 'CONUS (All Land)', short: 'CONUS', group: 'National', scores_file: 'scores.json', boxes: [[-126, -66, 23, 50]] },
+      { id: 'west', label: 'West (WC+SW+MW)', short: 'West', group: 'Grouped', scores_file: 'scores_west.json', boxes: [[-125, -117, 32, 49], [-117, -104, 28, 49]] },
+      { id: 'east', label: 'East (Plains+SE+NE)', short: 'East', group: 'Grouped', scores_file: 'scores_east.json', boxes: [[-104, -85, 38, 49], [-104, -90, 24, 38], [-90, -75, 24, 38], [-85, -66, 38, 49]] },
+      { id: 'wc', label: 'West Coast (WC)', short: 'WC', group: 'WPC Regions', scores_file: 'scores_wc.json', boxes: [[-125, -117, 32, 49]] },
+      { id: 'sw', label: 'Southwest (SW)', short: 'SW', group: 'WPC Regions', scores_file: 'scores_sw.json', boxes: [[-117, -104, 28, 42]] },
+      { id: 'mw', label: 'Inter-Mountain West (MW)', short: 'MW', group: 'WPC Regions', scores_file: 'scores_mw.json', boxes: [[-117, -104, 42, 49]] },
+      { id: 'np', label: 'Northern Plains (NP)', short: 'NP', group: 'WPC Regions', scores_file: 'scores_np.json', boxes: [[-104, -85, 38, 49]] },
+      { id: 'sp', label: 'Southern Plains (SP)', short: 'SP', group: 'WPC Regions', scores_file: 'scores_sp.json', boxes: [[-104, -90, 24, 38]] },
+      { id: 'se', label: 'Southeast (SE)', short: 'SE', group: 'WPC Regions', scores_file: 'scores_se.json', boxes: [[-90, -75, 24, 38]] },
+      { id: 'ne', label: 'Northeast (NE)', short: 'NE', group: 'WPC Regions', scores_file: 'scores_ne.json', boxes: [[-85, -66, 38, 49]] },
+    ];
+
+    const GROUP_ORDER = ['Official', 'Global', 'AI', 'Ensemble', 'CAM'];
+    const MODEL_COLORS = {
+      wpc: '#38bdf8', ndfd: '#0ea5e9', nbm: '#22c55e',
+      gfs: '#ef4444', ecmwf: '#f59e0b', cmc: '#f97316', cmc_reg: '#fb923c',
+      aigfs: '#ec4899', aifs: '#a855f7',
+      aifs_ens: '#c084fc', ifs_ens: '#eab308', gefs_ens: '#fb7185',
+      refsbm: '#06b6d4', rrfs: '#14b8a6', hrrr: '#10b981',
+      rrfs1: '#94a3b8', rrfs2: '#cbd5e1', rrfs3: '#64748b', rrfs4: '#475569', rrfs5: '#7c8ba1',
+    };
+
+    const DEFAULT_MODELS = [
+      { id: 'wpc', label: 'WPC', group: 'Official', max_lead: 7, skill: 0.72, bias: 1.00, coarse: 0 },
+      { id: 'ndfd', label: 'NDFD', group: 'Official', max_lead: 3, skill: 0.67, bias: 1.02, coarse: 0 },
+      { id: 'nbm', label: 'NBM', group: 'Official', max_lead: 7, skill: 0.70, bias: 1.03, coarse: 0 },
+      { id: 'gfs', label: 'GFS', group: 'Global', max_lead: 7, skill: 0.62, bias: 1.07, coarse: 2 },
+      { id: 'ecmwf', label: 'ECMWF', group: 'Global', max_lead: 7, skill: 0.68, bias: 0.99, coarse: 2 },
+      { id: 'cmc', label: 'CMC', group: 'Global', max_lead: 7, skill: 0.60, bias: 1.06, coarse: 2 },
+      { id: 'cmc_reg', label: 'CMC reg', group: 'Global', max_lead: 3, skill: 0.62, bias: 1.04, coarse: 1 },
+      { id: 'aigfs', label: 'AIGFS', group: 'AI', max_lead: 7, skill: 0.65, bias: 0.98, coarse: 2 },
+      { id: 'aifs', label: 'AIFS', group: 'AI', max_lead: 7, skill: 0.69, bias: 0.97, coarse: 2 },
+      { id: 'aifs_ens', label: 'AIFS ens mean', group: 'Ensemble', max_lead: 7, skill: 0.71, bias: 1.05, coarse: 2 },
+      { id: 'ifs_ens', label: 'IFS mean', group: 'Ensemble', max_lead: 7, skill: 0.70, bias: 1.06, coarse: 2 },
+      { id: 'gefs_ens', label: 'GEFS mean', group: 'Ensemble', max_lead: 7, skill: 0.66, bias: 1.09, coarse: 3 },
+      { id: 'refsbm', label: 'REFSbm', group: 'CAM', max_lead: 2, skill: 0.68, bias: 1.02, coarse: 0 },
+      { id: 'rrfs', label: 'RRFS', group: 'CAM', max_lead: 3, skill: 0.63, bias: 1.08, coarse: 0 },
+      { id: 'hrrr', label: 'HRRR', group: 'CAM', max_lead: 1, skill: 0.66, bias: 1.03, coarse: 0 },
+      { id: 'rrfs1', label: 'RRFS1', group: 'CAM', max_lead: 2, skill: 0.56, bias: 1.11, coarse: 0 },
+      { id: 'rrfs2', label: 'RRFS2', group: 'CAM', max_lead: 2, skill: 0.55, bias: 0.94, coarse: 0 },
+      { id: 'rrfs3', label: 'RRFS3', group: 'CAM', max_lead: 2, skill: 0.57, bias: 1.06, coarse: 0 },
+      { id: 'rrfs4', label: 'RRFS4', group: 'CAM', max_lead: 2, skill: 0.54, bias: 1.13, coarse: 0 },
+      { id: 'rrfs5', label: 'RRFS5', group: 'CAM', max_lead: 2, skill: 0.56, bias: 0.93, coarse: 0 },
+    ];
+
+    const COARSE_PASSES_AUTO = {
+      gfs: 2, ecmwf: 2, cmc: 2, aigfs: 2, aifs: 2,
+      aifs_ens: 2, ifs_ens: 2, cmc_reg: 1, gefs_ens: 3,
+    };
+
+    // =========================================================================
+    // 2. STATE & CACHES
+    // =========================================================================
+    const state = {
+      live: false,
+      manifest: null,
+      models: [],
+      modelMap: {},
+      regions: DEFAULT_REGIONS,
+      regionMap: Object.fromEntries(DEFAULT_REGIONS.map(r => [r.id, r])),
+      periods: [],
+      scoresByRegion: {},
+      view: 'map',
+      shiftFilter: 'ALL',
+      accumDays: 1,
+      periodId: null,
+      lead: 1,
+      thresh: '0.25',
+      region: 'conus',
+      zoomRegion: false,
+      modelId: 'wpc',
+      mapMode: 'swipe',
+      smoothMode: (() => {
+        try { return localStorage.getItem('qpf_smooth_mode') || 'auto'; } catch { return 'auto'; }
+      })(),
+      diffPalette: 'bt',
+      swipePos: 0.5,
+      looping: false,
+      loopTimer: null,
+      gridCount: 4,
+      gridDisplayMode: 'qpf',
+      gridSlots: [
+        { modelId: '__stage4__', lead: 1 },
+        { modelId: 'wpc', lead: 1 },
+        { modelId: 'nbm', lead: 1 },
+        { modelId: 'ecmwf', lead: 1 },
+        { modelId: 'aifs', lead: 1 },
+        { modelId: 'gfs', lead: 1 },
+      ],
+      scoreWindow: '30d',
+      matchModel: 'wpc',
+      fullMatchOnly: false,
+      sortKey: 'ets',
+      sortAsc: false,
+      decayMetric: 'ets',
+      decayModels: ['wpc', 'nbm', 'ecmwf', 'aifs', 'gfs'],
+      trendMetric: 'ets',
+      trendModels: ['wpc', 'nbm', 'ecmwf', 'aifs', 'gfs'],
+      hoverPoint: null,
+      renderSeq: 0,
+      logMin: 0.01,
+      logMax: 25.0,
+    };
+
+    const gridCache = new Map();
+    const MAX_GRID_CACHE = 64;
+    const smoothCache = new Map();
+    const MAX_SMOOTH_CACHE = 48;
+    const stormMetricsCache = new Map();
+
+    let decodeLUT = null;
+    let usStateFeatures = null;
+    let conusLandMask = null;
+    let regionLandMasks = {};
+    let activeModelRaw = null;
+    let activeObsRaw = null;
+    let activeStormMetrics = null;
+    let gridPanelData = [];
+    let scatterPointsMeta = [];
+    let decaySeriesMeta = null;
+    let trendSeriesMeta = null;
+    let lastScorecardRowMap = new Map();
+
+    function lruGet(map, key) {
+      if (!map.has(key)) return undefined;
+      const val = map.get(key);
+      map.delete(key);
+      map.set(key, val);
+      return val;
+    }
+    function lruSet(map, key, val, maxSz) {
+      if (map.has(key)) map.delete(key);
+      map.set(key, val);
+      if (map.size > maxSz) {
+        const oldest = map.keys().next().value;
+        map.delete(oldest);
+      }
+    }
+
+    function fmtNum(v, dec = 2, suffix = '') {
+      if (v === null || v === undefined || !Number.isFinite(v)) return '—';
+      return v.toFixed(dec) + suffix;
+    }
+
+    function hashStr(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function() {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // =========================================================================
+    // 3. BALANCED WEIGHTED ETS (wETS, m(t) = dt * sqrt(t)) & TOOLTIPS
+    // =========================================================================
+    function computeWeightedMetrics(thresholdsObj) {
+      if (!thresholdsObj) return null;
+      let wNum = 0, wDen = 0, wFcst = 0, wObs = 0, wFssNum = 0, wFssDen = 0;
+      const items = [];
+
+      for (const t of THRESHOLDS) {
+        const d = thresholdsObj[t];
+        if (!d || d.h == null || d.m == null || d.fa == null || d.n == null || d.n <= 0) continue;
+        const h = d.h, m = d.m, fa = d.fa, n = d.n;
+        const hRand = ((h + m) * (h + fa)) / n;
+        const Dt = (h + m + fa) - hRand;
+        if (Dt <= 0) continue;
+
+        const mult = WETS_MULT[t];
+        const contrib = mult * Dt;
+        wNum += mult * (h - hRand);
+        wDen += contrib;
+        wFcst += mult * (h + fa);
+        wObs += mult * (h + m);
+        if (d.fss != null && Number.isFinite(d.fss)) {
+          wFssNum += contrib * d.fss;
+          wFssDen += contrib;
+        }
+        items.push({
+          t,
+          contrib,
+          ets: (h - hRand) / Dt,
+          fbias: (h + m) > 0 ? (h + fa) / (h + m) : null,
+          obsPts: h + m,
+          activePts: h + m + fa,
+        });
+      }
+
+      if (wDen <= 0) return null;
+      let heavyShare = 0, lightShare = 0, modShare = 0, heavy12Share = 0, extremeShare = 0;
+      const breakdown = items.map(it => {
+        const share = (it.contrib / wDen) * 100;
+        const tv = parseFloat(it.t);
+        if (tv >= 1.0) heavyShare += share;
+        if (tv < 0.5) lightShare += share;
+        else if (tv < 1.0) modShare += share;
+        else if (tv < 3.0) heavy12Share += share;
+        else extremeShare += share;
+        return { ...it, share };
+      });
+
+      return {
+        wets: wNum / wDen,
+        wfbias: wObs > 0 ? wFcst / wObs : null,
+        wfss: wFssDen > 0 ? wFssNum / wFssDen : null,
+        heavyShare,
+        tiers: { light: lightShare, mod: modShare, heavy: heavy12Share, extreme: extremeShare },
+        breakdown,
+      };
+    }
+
+    function getScoreMetricForThresh(sc, thresh = state.thresh) {
+      if (!sc || !sc.thresholds) return { ets: null, fbias: null, fss: null, wetsObj: null };
+      const wetsObj = computeWeightedMetrics(sc.thresholds);
+      if (thresh === 'wets') {
+        return {
+          ets: wetsObj ? wetsObj.wets : null,
+          fbias: wetsObj ? wetsObj.wfbias : null,
+          fss: wetsObj ? wetsObj.wfss : null,
+          wetsObj,
+        };
+      }
+      const t = sc.thresholds[thresh];
+      return { ets: t?.ets ?? null, fbias: t?.fbias ?? null, fss: t?.fss ?? null, wetsObj };
+    }
+
+    function formatWetsTooltipHtml(wObj, title = 'Balanced wETS (Δt·√t)') {
+      if (!wObj) return '';
+      const rows = wObj.breakdown
+        .filter(b => b.share >= 0.4)
+        .map(b => `
+          <div style="display:flex;justify-content:space-between;gap:12px;">
+            <span style="color:#cbd5e1;">≥ ${b.t}"</span>
+            <span><strong style="color:#a5b4fc;">${b.share.toFixed(1)}%</strong> <span style="color:#94a3b8;">(ETS ${b.ets.toFixed(2)})</span></span>
+          </div>`).join('');
+      return `
+        <div style="font-weight:700;color:#a5b4fc;margin-bottom:4px;">${title}</div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid #334155;">
+          <span>wETS: <strong style="color:#38bdf8;">${wObj.wets.toFixed(3)}</strong></span>
+          <span>1.00"+ Share: <strong style="color:#34d399;">${wObj.heavyShare.toFixed(0)}%</strong></span>
+        </div>
+        ${rows}`;
+    }
+
+    function positionWetsTooltip(e) {
+      const tip = document.getElementById('wets-tooltip');
+      if (!tip || tip.classList.contains('hidden')) return;
+      const x = Math.min(window.innerWidth - 245, e.clientX + 14);
+      const y = Math.min(window.innerHeight - 190, Math.max(10, e.clientY - 12));
+      tip.style.left = `${x}px`;
+      tip.style.top = `${y}px`;
+    }
+
+    function showWetsTooltipByModel(e, modelId) {
+      const row = lastScorecardRowMap.get(modelId);
+      if (!row || !row.wetsObj) return;
+      const tip = document.getElementById('wets-tooltip');
+      tip.innerHTML = formatWetsTooltipHtml(row.wetsObj, `${row.m.label} · Balanced wETS (Δt·√t)`);
+      tip.classList.remove('hidden');
+      positionWetsTooltip(e);
+    }
+
+    function showActiveKpiWetsTooltip(e) {
+      const period = getCurrentPeriod();
+      if (!period) return;
+      const sc = state.accumDays === 1 ? getScoreObj(period.id, state.modelId, state.lead) : activeStormMetrics;
+      const wObj = computeWeightedMetrics(sc?.thresholds);
+      if (!wObj) return;
+      const m = state.modelMap[state.modelId];
+      const tip = document.getElementById('wets-tooltip');
+      tip.innerHTML = formatWetsTooltipHtml(wObj, `${m?.label || ''} · Balanced wETS (Δt·√t)`);
+      tip.classList.remove('hidden');
+      positionWetsTooltip(e);
+    }
+
+    function hideWetsTooltip() {
+      document.getElementById('wets-tooltip')?.classList.add('hidden');
+    }
+
+    function renderWetsMixBar(el, wObj, labelPrefix = 'wETS Weight Mix') {
+      if (!el) return;
+      if (!wObj) { el.classList.add('hidden'); return; }
+      const { light, mod, heavy, extreme } = wObj.tiers;
+      el.classList.remove('hidden');
+      el.innerHTML = `
+        <span style="color:#a5b4fc;font-weight:700;">${labelPrefix}:</span>
+        <div class="wets-mix-bar" title="Balanced Δt·√t dynamic threshold share">
+          <div class="wets-mix-seg" style="width:${light.toFixed(1)}%;background:#3dba3d;"></div>
+          <div class="wets-mix-seg" style="width:${mod.toFixed(1)}%;background:#4d88ff;"></div>
+          <div class="wets-mix-seg" style="width:${heavy.toFixed(1)}%;background:#9933ff;"></div>
+          <div class="wets-mix-seg" style="width:${extreme.toFixed(1)}%;background:#e64d19;"></div>
+        </div>
+        <div class="wets-mix-legend">
+          <span><span class="dot" style="background:#3dba3d;margin-right:4px;"></span>&lt;0.5": <strong style="color:#e2e8f0;">${Math.round(light)}%</strong></span>
+          <span><span class="dot" style="background:#4d88ff;margin-right:4px;"></span>0.5": <strong style="color:#e2e8f0;">${Math.round(mod)}%</strong></span>
+          <span><span class="dot" style="background:#9933ff;margin-right:4px;"></span>1–2": <strong style="color:#e2e8f0;">${Math.round(heavy)}%</strong></span>
+          <span><span class="dot" style="background:#e64d19;margin-right:4px;"></span>3–5": <strong style="color:#e2e8f0;">${Math.round(extreme)}%</strong></span>
+        </div>`;
+    }
+
+    // =========================================================================
+    // 4. DATA-PNG DECODER, DISPLAY-ONLY SMOOTHING & GEOGRAPHY
+    // =========================================================================
+    function buildDecodeLUT(logMin, logMax) {
+      const lut = new Float32Array(256);
+      lut[0] = 0.0;
+      lut[255] = NaN;
+      const ratio = Math.log(logMax / logMin);
+      for (let c = 1; c <= 254; c++) {
+        lut[c] = logMin * Math.exp(((c - 1) / 253) * ratio);
+      }
+      return lut;
+    }
+
+    async function loadDataPng(url) {
+      const cached = lruGet(gridCache, url);
+      if (cached !== undefined) return cached;
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} for ${url}`);
+      const blob = await resp.blob();
+      const bmp = await createImageBitmap(blob);
+      const off = document.createElement('canvas');
+      off.width = GRID_W;
+      off.height = GRID_H;
+      const ctx = off.getContext('2d', { willReadFrequently: true });
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(bmp, 0, 0, GRID_W, GRID_H);
+      bmp.close();
+      const rgba = ctx.getImageData(0, 0, GRID_W, GRID_H).data;
+      const out = new Float32Array(GRID_W * GRID_H);
+      for (let i = 0; i < out.length; i++) {
+        out[i] = decodeLUT[rgba[i * 4]];
+      }
+      lruSet(gridCache, url, out, MAX_GRID_CACHE);
+      return out;
+    }
+
+    function getSmoothPassSpec(modelId) {
+      if (state.smoothMode === 'raw') return { passes: 0, kernel: 'none' };
+      const autoPasses = COARSE_PASSES_AUTO[modelId] || 0;
+      if (state.smoothMode === 'auto') {
+        return autoPasses > 0 ? { passes: autoPasses, kernel: 'k5' } : { passes: 0, kernel: 'none' };
+      }
+      return autoPasses > 0 ? { passes: autoPasses, kernel: 'k5' } : { passes: 1, kernel: 'k3' };
+    }
+
+    function applySeparableFloatSmooth(src, passes, kernelType) {
+      if (!src || passes <= 0 || kernelType === 'none') return src;
+      const weights = kernelType === 'k3' ? [1, 2, 1] : [1, 4, 6, 4, 1];
+      const rad = (weights.length - 1) >> 1;
+      let cur = src;
+      let tmp = new Float32Array(GRID_W * GRID_H);
+      let dst = new Float32Array(GRID_W * GRID_H);
+
+      for (let p = 0; p < passes; p++) {
+        // Horizontal pass
+        for (let y = 0; y < GRID_H; y++) {
+          const row = y * GRID_W;
+          for (let x = 0; x < GRID_W; x++) {
+            const center = cur[row + x];
+            if (!Number.isFinite(center)) { tmp[row + x] = NaN; continue; }
+            let sum = 0, wSum = 0;
+            for (let k = -rad; k <= rad; k++) {
+              const nx = x + k;
+              if (nx < 0 || nx >= GRID_W) continue;
+              const v = cur[row + nx];
+              if (!Number.isFinite(v)) continue;
+              const w = weights[k + rad];
+              sum += v * w;
+              wSum += w;
+            }
+            tmp[row + x] = wSum > 0 ? sum / wSum : NaN;
+          }
+        }
+        // Vertical pass
+        for (let y = 0; y < GRID_H; y++) {
+          const row = y * GRID_W;
+          for (let x = 0; x < GRID_W; x++) {
+            const center = tmp[row + x];
+            if (!Number.isFinite(center)) { dst[row + x] = NaN; continue; }
+            let sum = 0, wSum = 0;
+            for (let k = -rad; k <= rad; k++) {
+              const ny = y + k;
+              if (ny < 0 || ny >= GRID_H) continue;
+              const v = tmp[ny * GRID_W + x];
+              if (!Number.isFinite(v)) continue;
+              const w = weights[k + rad];
+              sum += v * w;
+              wSum += w;
+            }
+            dst[row + x] = wSum > 0 ? sum / wSum : NaN;
+          }
+        }
+        cur = dst;
+        if (p + 1 < passes) dst = new Float32Array(GRID_W * GRID_H);
+      }
+      return cur;
+    }
+
+    function getDisplayGrid(rawGrid, cacheKey, modelId) {
+      if (!rawGrid) return null;
+      const spec = getSmoothPassSpec(modelId);
+      if (spec.passes === 0) return rawGrid;
+      const sKey = `${cacheKey}|${spec.kernel}_${spec.passes}`;
+      const cached = lruGet(smoothCache, sKey);
+      if (cached) return cached;
+      const smoothed = applySeparableFloatSmooth(rawGrid, spec.passes, spec.kernel);
+      lruSet(smoothCache, sKey, smoothed, MAX_SMOOTH_CACHE);
+      return smoothed;
+    }
+
+    function getActiveRegion() {
+      return state.regionMap[state.region] || state.regions[0];
+    }
+
+    function getActiveViewport() {
+      const reg = getActiveRegion();
+      if (!state.zoomRegion || reg.id === 'conus') {
+        return { lonMin: LON_MIN, lonMax: LON_MAX, latMin: LAT_MIN, latMax: LAT_MAX };
+      }
+      let w = 180, e = -180, s = 90, n = -90;
+      for (const [bw, be, bs, bn] of reg.boxes) {
+        if (bw < w) w = bw;
+        if (be > e) e = be;
+        if (bs < s) s = bs;
+        if (bn > n) n = bn;
+      }
+      const pad = 1.5;
+      w = Math.max(LON_MIN, w - pad);
+      e = Math.min(LON_MAX, e + pad);
+      s = Math.max(LAT_MIN, s - pad);
+      n = Math.min(LAT_MAX, n + pad);
+
+      // Preserve 16:10 canvas aspect ratio relative to CONUS degree aspect
+      const targetRatio = (LON_MAX - LON_MIN) / (LAT_MAX - LAT_MIN);
+      const curW = e - w, curH = n - s;
+      if (curW / curH > targetRatio) {
+        const wantH = curW / targetRatio;
+        const midY = (s + n) / 2;
+        s = midY - wantH / 2;
+        n = midY + wantH / 2;
+      } else {
+        const wantW = curH * targetRatio;
+        const midX = (w + e) / 2;
+        w = midX - wantW / 2;
+        e = midX + wantW / 2;
+      }
+      if (w < LON_MIN) { e += LON_MIN - w; w = LON_MIN; }
+      if (e > LON_MAX) { w -= e - LON_MAX; e = LON_MAX; }
+      if (s < LAT_MIN) { n += LAT_MIN - s; s = LAT_MIN; }
+      if (n > LAT_MAX) { s -= n - LAT_MAX; n = LAT_MAX; }
+      return {
+        lonMin: Math.max(LON_MIN, w),
+        lonMax: Math.min(LON_MAX, e),
+        latMin: Math.max(LAT_MIN, s),
+        latMax: Math.min(LAT_MAX, n),
+      };
+    }
+
+    function traceFeaturesOnCtx(ctx, features, width, height, vp) {
+      ctx.beginPath();
+      const lonSpan = vp.lonMax - vp.lonMin;
+      const latSpan = vp.latMax - vp.latMin;
+      const traceRing = (ring) => {
+        for (let i = 0; i < ring.length; i++) {
+          const x = ((ring[i][0] - vp.lonMin) / lonSpan) * width;
+          const y = ((vp.latMax - ring[i][1]) / latSpan) * height;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      };
+      for (const feat of features) {
+        const g = feat.geometry;
+        if (!g) continue;
+        if (g.type === 'Polygon') g.coordinates.forEach(traceRing);
+        else if (g.type === 'MultiPolygon') g.coordinates.forEach(p => p.forEach(traceRing));
+      }
+    }
+
+    function buildRegionLandMasks() {
+      regionLandMasks = {};
+      for (const reg of state.regions) {
+        if (reg.id === 'conus') {
+          regionLandMasks.conus = conusLandMask;
+          continue;
+        }
+        const mask = new Uint8Array(GRID_W * GRID_H);
+        for (let y = 0; y < GRID_H; y++) {
+          const lat = LAT_MAX - (y / (GRID_H - 1)) * (LAT_MAX - LAT_MIN);
+          const row = y * GRID_W;
+          for (let x = 0; x < GRID_W; x++) {
+            const idx = row + x;
+            if (!conusLandMask[idx]) continue;
+            const lon = LON_MIN + (x / (GRID_W - 1)) * (LON_MAX - LON_MIN);
+            for (const [bw, be, bs, bn] of reg.boxes) {
+              if (lon >= bw && lon <= be && lat >= bs && lat <= bn) {
+                mask[idx] = 1;
+                break;
+              }
+            }
+          }
+        }
+        regionLandMasks[reg.id] = mask;
+      }
+    }
+
+    async function loadUsAtlasGeometry() {
+      conusLandMask = new Uint8Array(GRID_W * GRID_H);
+      for (let y = 18; y < GRID_H - 22; y++) {
+        for (let x = 22; x < GRID_W - 22; x++) conusLandMask[y * GRID_W + x] = 1;
+      }
+      try {
+        if (typeof topojson === 'undefined') throw new Error('topojson missing');
+        const resp = await fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json');
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const topo = await resp.json();
+        const feats = topojson.feature(topo, topo.objects.states).features;
+        usStateFeatures = feats.filter(f => !NON_CONUS_FIPS.has(String(f.id).padStart(2, '0')));
+
+        const off = document.createElement('canvas');
+        off.width = GRID_W;
+        off.height = GRID_H;
+        const ctx = off.getContext('2d', { willReadFrequently: true });
+        ctx.fillStyle = '#fff';
+        traceFeaturesOnCtx(ctx, usStateFeatures, GRID_W, GRID_H, {
+          lonMin: LON_MIN, lonMax: LON_MAX, latMin: LAT_MIN, latMax: LAT_MAX,
+        });
+        ctx.fill();
+        const d = ctx.getImageData(0, 0, GRID_W, GRID_H).data;
+        for (let i = 0; i < GRID_W * GRID_H; i++) conusLandMask[i] = d[i * 4 + 3] > 20 ? 1 : 0;
+      } catch (err) {
+        console.warn('us-atlas fallback:', err.message);
+      }
+      buildRegionLandMasks();
+    }
+
+    // =========================================================================
+    // 5. PERIODS, MULTI-DAY STORM TOTALS & CLIENT-SIDE LAND VERIFICATION
+    // =========================================================================
+    function getFilteredPeriods() {
+      if (state.shiftFilter === 'ALL') return state.periods;
+      return state.periods.filter(p => p.shift === state.shiftFilter);
+    }
+
+    function getCurrentPeriod() {
+      const list = getFilteredPeriods();
+      return list.find(p => p.id === state.periodId) || list[0] || state.periods[0] || null;
+    }
+
+    function parsePeriodUtc(pid) {
+      const m = /^(\d{4})(\d{2})(\d{2})_(00|12)Z$/.exec(pid || '');
+      if (!m) return null;
+      return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4]);
+    }
+
+    function formatPidFromUtc(ms) {
+      const d = new Date(ms);
+      const y = d.getUTCFullYear();
+      const mo = String(d.getUTCMonth() + 1).padStart(2, '0');
+      const da = String(d.getUTCDate()).padStart(2, '0');
+      const hr = String(d.getUTCHours()).padStart(2, '0');
+      return `${y}${mo}${da}_${hr}Z`;
+    }
+
+    function getStormComponentPids(endPid, accumDays) {
+      if (accumDays <= 1) return [endPid];
+      const endMs = parsePeriodUtc(endPid);
+      if (endMs == null) return [endPid];
+      const out = [];
+      for (let k = accumDays - 1; k >= 0; k--) {
+        out.push(formatPidFromUtc(endMs - k * 86400000));
+      }
+      return out;
+    }
+
+    function formatLeadRange(startLead, accumDays) {
+      if (accumDays <= 1) return `D${startLead}`;
+      return `D${startLead}–${startLead + accumDays - 1}`;
+    }
+
+    function getPeriodById(pid) {
+      return state.periods.find(p => p.id === pid) || null;
+    }
+
+    function getAvailableLeadStarts(period, modelId, accumDays = state.accumDays) {
+      if (!period) return [];
+      if (accumDays <= 1) return period.available?.[modelId] || [];
+      const pids = getStormComponentPids(period.id, accumDays);
+      const pObjs = pids.map(getPeriodById);
+      if (pObjs.some(p => !p)) return [];
+      const maxStart = 8 - accumDays;
+      const valid = [];
+      for (let s = 1; s <= maxStart; s++) {
+        // Same-init run alignment: oldest period uses lead s, next uses s+1, ending period uses s+accumDays-1
+        let ok = true;
+        for (let j = 0; j < accumDays; j++) {
+          const reqLead = s + j;
+          const avail = pObjs[j].available?.[modelId] || [];
+          if (!avail.includes(reqLead)) { ok = false; break; }
+        }
+        if (ok) valid.push(s);
+      }
+      return valid;
+    }
+
+    function hasFullStage4ForStorm(period, accumDays = state.accumDays) {
+      if (!period) return false;
+      if (accumDays <= 1) return !!period.has_stage4;
+      return getStormComponentPids(period.id, accumDays).every(pid => !!getPeriodById(pid)?.has_stage4);
+    }
+
+    function sumGrids(grids) {
+      if (grids.length === 1) return grids[0];
+      const out = new Float32Array(GRID_W * GRID_H);
+      for (let i = 0; i < out.length; i++) {
+        let sum = 0, anyFinite = false;
+        for (let g = 0; g < grids.length; g++) {
+          const v = grids[g][i];
+          if (Number.isFinite(v)) { sum += v; anyFinite = true; }
+        }
+        out[i] = anyFinite ? sum : NaN;
+      }
+      return out;
+    }
+
+    // Client-side exact CONUS/Region land-masked verification for 48h & 72h Storm Totals (includes 50km FSS via 2D SAT)
+    function computeClientStormMetrics(fcst, obs, regionId) {
+      const mask = regionLandMasks[regionId] || conusLandMask;
+      if (!fcst || !obs || !mask) return null;
+
+      let nPts = 0, sumAbs = 0, sumDiff = 0, maxFcst = 0, maxObs = 0;
+      const validIdx = new Uint8Array(GRID_W * GRID_H);
+      for (let i = 0; i < mask.length; i++) {
+        if (!mask[i]) continue;
+        const f = fcst[i], o = obs[i];
+        if (!Number.isFinite(f) || !Number.isFinite(o)) continue;
+        validIdx[i] = 1;
+        nPts++;
+        const d = f - o;
+        sumAbs += Math.abs(d);
+        sumDiff += d;
+        if (f > maxFcst) maxFcst = f;
+        if (o > maxObs) maxObs = o;
+      }
+      if (nPts < 50) return null;
+
+      // Precompute 2D summed-area table for valid mask (5x5 ~ 50km neighborhood)
+      const stride = GRID_W + 1;
+      const buildSAT = (arr) => {
+        const sat = new Int32Array((GRID_H + 1) * stride);
+        for (let y = 0; y < GRID_H; y++) {
+          let rowSum = 0;
+          const rCur = (y + 1) * stride, rPrev = y * stride, rSrc = y * GRID_W;
+          for (let x = 0; x < GRID_W; x++) {
+            rowSum += arr[rSrc + x];
+            sat[rCur + x + 1] = sat[rPrev + x + 1] + rowSum;
+          }
+        }
+        return sat;
+      };
+      const boxSum = (sat, x0, y0, x1, y1) =>
+        sat[(y1 + 1) * stride + (x1 + 1)] - sat[y0 * stride + (x1 + 1)] - sat[(y1 + 1) * stride + x0] + sat[y0 * stride + x0];
+
+      const satValid = buildSAT(validIdx);
+      const binF = new Uint8Array(GRID_W * GRID_H);
+      const binO = new Uint8Array(GRID_W * GRID_H);
+      const thresholds = {};
+
+      for (const tStr of THRESHOLDS) {
+        const tv = parseFloat(tStr);
+        let h = 0, m = 0, fa = 0;
+        for (let i = 0; i < validIdx.length; i++) {
+          if (!validIdx[i]) { binF[i] = 0; binO[i] = 0; continue; }
+          const fb = fcst[i] >= tv ? 1 : 0;
+          const ob = obs[i] >= tv ? 1 : 0;
+          binF[i] = fb;
+          binO[i] = ob;
+          if (fb && ob) h++;
+          else if (!fb && ob) m++;
+          else if (fb && !ob) fa++;
+        }
+        const hRand = ((h + m) * (h + fa)) / nPts;
+        const denom = h + m + fa - hRand;
+        const ets = denom > 0 ? (h - hRand) / denom : null;
+        const fbias = (h + m) > 0 ? (h + fa) / (h + m) : null;
+        const pod = (h + m) > 0 ? h / (h + m) : null;
+        const far = (h + fa) > 0 ? fa / (h + fa) : null;
+
+        const satF = buildSAT(binF);
+        const satO = buildSAT(binO);
+        let fssNum = 0, fssDen = 0;
+        for (let y = 0; y < GRID_H; y++) {
+          const y0 = Math.max(0, y - 2), y1 = Math.min(GRID_H - 1, y + 2);
+          const rOff = y * GRID_W;
+          for (let x = 0; x < GRID_W; x++) {
+            if (!validIdx[rOff + x]) continue;
+            const x0 = Math.max(0, x - 2), x1 = Math.min(GRID_W - 1, x + 2);
+            const vCnt = boxSum(satValid, x0, y0, x1, y1);
+            if (vCnt <= 0) continue;
+            const ff = boxSum(satF, x0, y0, x1, y1) / vCnt;
+            const fo = boxSum(satO, x0, y0, x1, y1) / vCnt;
+            const df = ff - fo;
+            fssNum += df * df;
+            fssDen += ff * ff + fo * fo;
+          }
+        }
+        const fss = fssDen > 0 ? 1 - fssNum / fssDen : 1.0;
+
+        thresholds[tStr] = { ets, fbias, pod, far, fss, obs_pts: h + m, h, m, fa, n: nPts };
+      }
+
+      return {
+        domain: `${regionId}_land`,
+        n_pts: nPts,
+        mae: sumAbs / nPts,
+        bias: sumDiff / nPts,
+        max_fcst: maxFcst,
+        max_obs: maxObs,
+        thresholds,
+      };
+    }
+
+    function getCachedStormMetrics(periodId, accumDays, modelId, leadStart, regionId, fcst, obs) {
+      const key = `${periodId}_${accumDays}_${modelId}_${leadStart}_${regionId}`;
+      if (stormMetricsCache.has(key)) return stormMetricsCache.get(key);
+      const met = computeClientStormMetrics(fcst, obs, regionId);
+      if (met) {
+        if (stormMetricsCache.size > 120) stormMetricsCache.delete(stormMetricsCache.keys().next().value);
+        stormMetricsCache.set(key, met);
+      }
+      return met;
+    }
+
+    // =========================================================================
+    // 6. DEMO MODE SYNTHETIC ARCHIVE (AUTOMATIC FALLBACK WHEN NO LIVE DATA)
+    // =========================================================================
+    function generateDemoArchive() {
+      const models = DEFAULT_MODELS.map(m => ({ ...m, color: MODEL_COLORS[m.id] || '#38bdf8' }));
+      const periods = [];
+      const baseUtc = Date.UTC(2026, 11, 20, 12, 0, 0); // Dec 20, 2026 12Z
+
+      // 30 verified days * 2 shifts = 60 periods + 3 upcoming pending periods
+      const totalVerified = 60;
+      for (let i = 0; i < totalVerified; i++) {
+        const ms = baseUtc - i * 12 * 3600000;
+        const d = new Date(ms);
+        const is12 = d.getUTCHours() === 12;
+        const dateStr = d.toISOString().slice(0, 10);
+        const pid = formatPidFromUtc(ms);
+        const available = {};
+        models.forEach(m => {
+          // Make WPC miss 2 older periods and NDFD cover latest 10 periods so Case Matching visibly works
+          if (m.id === 'wpc' && (i === 7 || i === 19)) return;
+          if (m.id === 'ndfd' && i >= 10) return;
+          available[m.id] = Array.from({ length: m.max_lead }, (_, k) => k + 1);
+        });
+        periods.push({
+          id: pid,
+          date: dateStr,
+          label: `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })} (${is12 ? '12Z' : '00Z'})`,
+          valid_end_utc: d.toISOString(),
+          shift: is12 ? '12Z-12Z' : '00Z-00Z',
+          init_cycle: is12 ? '00Z' : '12Z',
+          has_stage4: true,
+          available,
+        });
+      }
+
+      // Upcoming 3 pending periods
+      for (let i = 1; i <= 3; i++) {
+        const ms = baseUtc + i * 24 * 3600000;
+        const d = new Date(ms);
+        const dateStr = d.toISOString().slice(0, 10);
+        const pid = formatPidFromUtc(ms);
+        const available = {};
+        models.forEach(m => {
+          if (m.max_lead >= i) available[m.id] = Array.from({ length: m.max_lead - i + 1 }, (_, k) => k + i);
+        });
+        periods.push({
+          id: pid,
+          date: dateStr,
+          label: `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })} (12Z)`,
+          valid_end_utc: d.toISOString(),
+          shift: '12Z-12Z',
+          init_cycle: '00Z',
+          has_stage4: false,
+          available,
+        });
+      }
+
+      // Generate region-specific mock scores across all 10 WPC regions
+      const scoresByRegion = {};
+      for (const reg of DEFAULT_REGIONS) {
+        const regScores = {};
+        const regNPts = reg.id === 'conus' ? 84000 : (reg.group === 'Grouped' ? 38000 : 12000);
+
+        periods.filter(p => p.has_stage4).forEach((p, pIdx) => {
+          regScores[p.id] = {};
+          // Vary storm regime across days so wETS weights visibly shift (clipper -> moderate -> soaker -> MCS -> AR)
+          const regime = (pIdx + hashStr(reg.id)) % 5;
+          const decayRate = [0.22, 0.38, 0.50, 0.56, 0.62][regime];
+          const baseWet = [0.28, 0.34, 0.38, 0.14, 0.42][regime];
+
+          models.forEach(m => {
+            const leads = p.available[m.id];
+            if (!leads) return;
+            regScores[p.id][m.id] = {};
+            leads.forEach(lead => {
+              const rng = mulberry32(hashStr(`${reg.id}_${p.id}_${m.id}_${lead}`));
+              // Boom-or-bust variance for deterministic/CAMs vs steady Official/Ensembles
+              const volatility = (m.group === 'Official' || m.group === 'Ensemble') ? 0.045 : 0.115;
+              const leadDecay = Math.pow(0.905, lead - 1);
+              const baseSkill = Math.max(0.12, Math.min(0.84, m.skill * leadDecay + (rng() - 0.5) * volatility * 2));
+              const byT = {};
+
+              THRESHOLDS.forEach((tStr, tIdx) => {
+                const obsFrac = Math.max(0.0, baseWet * Math.pow(decayRate, tIdx) * (0.78 + rng() * 0.44));
+                const obsPts = (regime === 0 && tIdx >= 5) ? 0 : Math.max(tIdx <= 2 ? 15 : 0, Math.round(regNPts * obsFrac));
+                const fbias = Math.max(0.55, Math.min(1.65, (m.bias || 1.0) * (0.9 + rng() * 0.22)));
+                const fcstPts = obsPts > 0 ? Math.max(1, Math.round(obsPts * fbias)) : 0;
+                const pod = Math.max(0.06, Math.min(0.92, baseSkill * Math.pow(0.86, tIdx) * (0.86 + rng() * 0.26)));
+                const h = Math.min(obsPts, fcstPts, Math.round(obsPts * pod));
+                const miss = obsPts - h;
+                const fa = Math.max(0, fcstPts - h);
+                const hRand = ((h + miss) * (h + fa)) / regNPts;
+                const denom = h + miss + fa - hRand;
+                const ets = denom > 0 ? (h - hRand) / denom : null;
+                const fss = Math.min(0.98, Math.max(0.10, (ets || 0.2) + 0.24 + rng() * 0.08));
+                byT[tStr] = {
+                  ets: ets !== null ? +ets.toFixed(4) : null,
+                  fbias: obsPts > 0 ? +(fcstPts / obsPts).toFixed(4) : null,
+                  pod: obsPts > 0 ? +(h / obsPts).toFixed(4) : null,
+                  far: fcstPts > 0 ? +(fa / fcstPts).toFixed(4) : null,
+                  fss: +fss.toFixed(4),
+                  obs_pts: obsPts,
+                  h, m: miss, fa, n: regNPts,
+                };
+              });
+
+              const maxObs = [0.85, 1.85, 3.60, 5.20, 7.40][regime] * (0.85 + rng() * 0.35);
+              const maxFcst = maxObs * (m.bias || 1.0) * (0.85 + rng() * 0.30);
+              const mae = Math.max(0.02, (0.09 + (1 - baseSkill) * 0.14) * (0.8 + regime * 0.15));
+              const meanBias = ((m.bias || 1.0) - 1.0) * 0.25 + (rng() - 0.5) * 0.04;
+              regScores[p.id][m.id][String(lead)] = {
+                domain: `${reg.id}_land`,
+                n_pts: regNPts,
+                mae: +mae.toFixed(4),
+                bias: +meanBias.toFixed(4),
+                max_fcst: +maxFcst.toFixed(2),
+                max_obs: +maxObs.toFixed(2),
+                thresholds: byT,
+              };
+            });
+          });
+        });
+        scoresByRegion[reg.id] = regScores;
+      }
+
+      return { models, periods, scoresByRegion };
+    }
+
+    function synthesizeDemoGrid(periodId, modelId, lead) {
+      const key = `demo|${periodId}|${modelId}|${lead}`;
+      const cached = lruGet(gridCache, key);
+      if (cached) return cached;
+
+      const rngBase = mulberry32(hashStr(`storm_${periodId}`));
+      const systems = [];
+      const count = 3 + Math.floor(rngBase() * 3);
+      for (let i = 0; i < count; i++) {
+        systems.push({
+          cx: 75 + rngBase() * (GRID_W - 150),
+          cy: 55 + rngBase() * (GRID_H - 110),
+          sx: 35 + rngBase() * 80,
+          sy: 18 + rngBase() * 35,
+          ang: (rngBase() - 0.5) * 1.3,
+          amp: 0.7 + rngBase() * 3.8,
+        });
+      }
+
+      const isObs = modelId === '__stage4__';
+      const m = state.modelMap[modelId];
+      const errScale = isObs ? 0 : (0.3 + (lead - 1) * 0.45) * (1.05 - (m?.skill || 0.65)) * 28;
+      const rngMod = mulberry32(hashStr(`mod_${periodId}_${modelId}_${lead}`));
+      const gDx = isObs ? 0 : (rngMod() - 0.5) * errScale * 1.4;
+      const gDy = isObs ? 0 : (rngMod() - 0.5) * errScale;
+
+      const feats = systems.map(s => ({
+        cx: s.cx + gDx + (isObs ? 0 : (rngMod() - 0.5) * errScale),
+        cy: s.cy + gDy + (isObs ? 0 : (rngMod() - 0.5) * errScale * 0.8),
+        sx: s.sx * (isObs ? 1 : (0.92 + rngMod() * 0.22)),
+        sy: s.sy * (isObs ? 1 : (0.92 + rngMod() * 0.22)),
+        ang: s.ang + (isObs ? 0 : (rngMod() - 0.5) * 0.16),
+        amp: s.amp * (isObs ? 1 : (m?.bias || 1.0) * (0.85 + rngMod() * 0.3)),
+      }));
+
+      // Coarse block step for global models in Demo Mode so Auto/Smooth/Raw is clearly visible
+      const coarseStep = isObs ? 1 : (m?.coarse === 3 ? 6 : m?.coarse === 2 ? 4 : m?.coarse === 1 ? 2 : 1);
+      const grid = new Float32Array(GRID_W * GRID_H);
+
+      for (let y = 0; y < GRID_H; y += coarseStep) {
+        const sy = Math.min(GRID_H - 1, y + (coarseStep >> 1));
+        for (let x = 0; x < GRID_W; x += coarseStep) {
+          const sx = Math.min(GRID_W - 1, x + (coarseStep >> 1));
+          let val = 0;
+          for (let f = 0; f < feats.length; f++) {
+            const ft = feats[f];
+            const dx = sx - ft.cx, dy = sy - ft.cy;
+            const c = Math.cos(ft.ang), sn = Math.sin(ft.ang);
+            const rx = dx * c + dy * sn;
+            const ry = -dx * sn + dy * c;
+            const q = ft.amp * Math.exp(-(rx * rx) / (2 * ft.sx * ft.sx) - (ry * ry) / (2 * ft.sy * ft.sy));
+            if (q > 0.004) val += q;
+          }
+          for (let dy = 0; dy < coarseStep && y + dy < GRID_H; dy++) {
+            const rOff = (y + dy) * GRID_W;
+            for (let dx = 0; dx < coarseStep && x + dx < GRID_W; dx++) {
+              const idx = rOff + x + dx;
+              grid[idx] = isObs && conusLandMask && !conusLandMask[idx] ? NaN : val;
+            }
+          }
+        }
+      }
+
+      lruSet(gridCache, key, grid, MAX_GRID_CACHE);
+      return grid;
+    }
+
+    async function fetchOrSynthGrid(periodId, modelId, lead) {
+      if (!state.live) return synthesizeDemoGrid(periodId, modelId, lead);
+      const url = modelId === '__stage4__'
+        ? `./data/${periodId}/stage4.png`
+        : `./data/${periodId}/${modelId}_d${lead}.png`;
+      return loadDataPng(url);
+    }
+
+    async function loadStormAccumGrid(endPid, modelId, leadStart, accumDays) {
+      const pids = getStormComponentPids(endPid, accumDays);
+      const grids = await Promise.all(
+        pids.map((pid, idx) =>
+          fetchOrSynthGrid(pid, modelId, modelId === '__stage4__' ? 0 : leadStart + idx)
+        )
+      );
+      return sumGrids(grids);
+    }
+
+    // =========================================================================
+    // 7. MAP CANVAS RENDERING (WPC 18-BIN, STEPPED DIFF, BORDERS, REGION ZOOM)
+    // =========================================================================
+    function wpcColorRGB(v) {
+      if (!Number.isFinite(v) || v < 0.01) return null;
+      for (let i = WPC_SCALE.length - 1; i >= 0; i--) {
+        if (v >= WPC_SCALE[i].val) return WPC_SCALE[i].rgb;
+      }
+      return WPC_SCALE[0].rgb;
+    }
+
+    function diffColorRGB(d) {
+      if (!Number.isFinite(d) || Math.abs(d) < 0.05) return null;
+      const pal = DIFF_PALETTES[state.diffPalette] || DIFF_PALETTES.bt;
+      let idx = DIFF_STEPS.length;
+      for (let i = 0; i < DIFF_STEPS.length; i++) {
+        if (d < DIFF_STEPS[i]) { idx = i; break; }
+      }
+      return pal[idx];
+    }
+
+    function renderFieldToCanvas(canvas, grid, isDiff = false) {
+      if (!canvas) return;
+      const vp = getActiveViewport();
+      if (canvas.width !== GRID_W || canvas.height !== GRID_H) {
+        canvas.width = GRID_W;
+        canvas.height = GRID_H;
+      }
+      const ctx = canvas.getContext('2d');
+      if (!grid) { ctx.clearRect(0, 0, GRID_W, GRID_H); return; }
+
+      const img = ctx.createImageData(GRID_W, GRID_H);
+      const d = img.data;
+      const xStart = ((vp.lonMin - LON_MIN) / (LON_MAX - LON_MIN)) * (GRID_W - 1);
+      const xSpan = ((vp.lonMax - vp.lonMin) / (LON_MAX - LON_MIN)) * (GRID_W - 1);
+      const yStart = ((LAT_MAX - vp.latMax) / (LAT_MAX - LAT_MIN)) * (GRID_H - 1);
+      const ySpan = ((vp.latMax - vp.latMin) / (LAT_MAX - LAT_MIN)) * (GRID_H - 1);
+
+      for (let py = 0; py < GRID_H; py++) {
+        const sy = Math.max(0, Math.min(GRID_H - 1, Math.round(yStart + (py / (GRID_H - 1)) * ySpan)));
+        const srcRow = sy * GRID_W;
+        const dstRow = py * GRID_W;
+        for (let px = 0; px < GRID_W; px++) {
+          const sx = Math.max(0, Math.min(GRID_W - 1, Math.round(xStart + (px / (GRID_W - 1)) * xSpan)));
+          const val = grid[srcRow + sx];
+          const rgb = isDiff ? diffColorRGB(val) : wpcColorRGB(val);
+          const p = (dstRow + px) * 4;
+          if (rgb) {
+            d[p] = rgb[0];
+            d[p + 1] = rgb[1];
+            d[p + 2] = rgb[2];
+            d[p + 3] = 242;
+          } else {
+            d[p + 3] = 0;
+          }
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+
+    function renderBordersRegionCrosshair(canvas) {
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const W = rect.width >= 20 ? Math.round(rect.width) : 960;
+      const H = rect.height >= 20 ? Math.round(rect.height) : 600;
+      const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+      const targetW = Math.round(W * dpr);
+      const targetH = Math.round(H * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      const vp = getActiveViewport();
+      const lonSpan = vp.lonMax - vp.lonMin;
+      const latSpan = vp.latMax - vp.latMin;
+
+      // State outlines
+      if (usStateFeatures) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(203, 213, 225, 0.45)';
+        ctx.lineWidth = state.zoomRegion ? 1.15 : 0.85;
+        traceFeaturesOnCtx(ctx, usStateFeatures, W, H, vp);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Non-CONUS Region Mask & Glowing Cyan Dashed Outline
+      const reg = getActiveRegion();
+      if (reg.id !== 'conus') {
+        const toPx = (lon, lat) => [
+          ((lon - vp.lonMin) / lonSpan) * W,
+          ((vp.latMax - lat) / latSpan) * H,
+        ];
+
+        // Subtle dark vignette outside region boxes
+        ctx.save();
+        ctx.fillStyle = 'rgba(4, 8, 18, 0.45)';
+        ctx.beginPath();
+        ctx.rect(0, 0, W, H);
+        for (const [bw, be, bs, bn] of reg.boxes) {
+          const [x0, y0] = toPx(bw, bn);
+          const [x1, y1] = toPx(be, bs);
+          ctx.rect(x1, y0, -(x1 - x0), y1 - y0); // counter-clockwise cutout
+        }
+        ctx.fill('evenodd');
+
+        // Crisp glowing cyan dashed outline
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([7, 5]);
+        ctx.shadowColor = 'rgba(56, 189, 248, 0.75)';
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        if (reg.id === 'west') {
+          const pts = [[-125, 49], [-104, 49], [-104, 28], [-117, 28], [-117, 32], [-125, 32]];
+          pts.forEach(([lo, la], i) => {
+            const [x, y] = toPx(lo, la);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.closePath();
+        } else if (reg.id === 'east') {
+          const pts = [[-104, 49], [-66, 49], [-66, 38], [-75, 38], [-75, 24], [-104, 24]];
+          pts.forEach(([lo, la], i) => {
+            const [x, y] = toPx(lo, la);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.closePath();
+        } else {
+          const [bw, be, bs, bn] = reg.boxes[0];
+          const [x0, y0] = toPx(bw, bn);
+          const [x1, y1] = toPx(be, bs);
+          ctx.rect(x0, y0, x1 - x0, y1 - y0);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Synced Crosshair
+      if (state.hoverPoint) {
+        const cx = ((state.hoverPoint.lon - vp.lonMin) / lonSpan) * W;
+        const cy = ((vp.latMax - state.hoverPoint.lat) / latSpan) * H;
+        if (cx >= 0 && cx <= W && cy >= 0 && cy <= H) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(248, 250, 252, 0.75)';
+          ctx.lineWidth = 1.0;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(cx, 0); ctx.lineTo(cx, H);
+          ctx.moveTo(0, cy); ctx.lineTo(W, cy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+
+    function renderColorbar() {
+      const strip = document.getElementById('colorbar-strip');
+      const ticks = document.getElementById('colorbar-ticks');
+      const palToggle = document.getElementById('diff-palette-toggle');
+
+      if (state.mapMode === 'diff') {
+        palToggle.classList.remove('hidden');
+        document.getElementById('diff-pal-bt').classList.toggle('active', state.diffPalette === 'bt');
+        document.getElementById('diff-pal-rb').classList.toggle('active', state.diffPalette === 'rb');
+        const pal = DIFF_PALETTES[state.diffPalette];
+        strip.innerHTML = pal.map(rgb =>
+          `<div style="flex:1;background:${rgb ? `rgb(${rgb[0]},${rgb[1]},${rgb[2]})` : '#0f172a'};"></div>`
+        ).join('');
+        ticks.innerHTML = ['-2.5', '-1.5', '-1.0', '-0.5', '-0.25', '±0.05', '+0.25', '+0.5', '+1.0', '+1.5', '+2.5"']
+          .map(t => `<span>${t}</span>`).join('');
+      } else {
+        palToggle.classList.add('hidden');
+        strip.innerHTML = WPC_SCALE.map(s => `<div style="flex:1;background:${s.hex};"></div>`).join('');
+        ticks.innerHTML = WPC_SCALE.map(s => `<span>${s.lbl}</span>`).join('');
+      }
+    }
+
+    // =========================================================================
+    // 8. TOP CONTROLS, SIDEBAR & MAP VIEWER RENDERING
+    // =========================================================================
+    function getScoreObj(periodId, modelId, lead, regionId = state.region) {
+      return state.scoresByRegion[regionId]?.[periodId]?.[modelId]?.[String(lead)] || null;
+    }
+
+    function renderTopControls() {
+      ['map', 'grid', 'scorecard'].forEach(v => {
+        document.getElementById(`tab-${v}`).classList.toggle('active', state.view === v);
+        document.getElementById(`view-${v}`).classList.toggle('hidden', state.view !== v);
+      });
+
+      const reg = getActiveRegion();
+      document.getElementById('domain-badge').textContent = `${reg.short} Land`;
+
+      ['ALL', '12Z-12Z', '00Z-00Z'].forEach(sh => {
+        document.getElementById(`shift-${sh}`)?.classList.toggle('active', state.shiftFilter === sh);
+      });
+      [1, 2, 3].forEach(d => {
+        document.getElementById(`accum-${d}`)?.classList.toggle('active', state.accumDays === d);
+      });
+
+      // Valid Period Select
+      const list = getFilteredPeriods();
+      const sel = document.getElementById('period-select');
+      sel.innerHTML = list.map(p =>
+        `<option value="${p.id}" ${p.id === state.periodId ? 'selected' : ''}>${p.date} · ${p.shift}${p.has_stage4 ? '' : ' [Pending Obs]'}</option>`
+      ).join('');
+
+      // Lead Pills
+      const period = getCurrentPeriod();
+      const availForModel = period ? getAvailableLeadStarts(period, state.modelId, state.accumDays) : [];
+      const maxStart = 8 - state.accumDays;
+      let leadHtml = '';
+      for (let d = 1; d <= maxStart; d++) {
+        const hasAny = period ? state.models.some(m => getAvailableLeadStarts(period, m.id, state.accumDays).includes(d)) : false;
+        const active = d === state.lead;
+        const dimmed = availForModel.length > 0 && !availForModel.includes(d) && state.view === 'map';
+        leadHtml += `<button class="seg-btn ${active ? 'active' : ''}" style="${dimmed ? 'opacity:0.45;' : ''}" ${hasAny ? `onclick="setLead(${d})"` : 'disabled'}>${formatLeadRange(d, state.accumDays)}</button>`;
+      }
+      document.getElementById('lead-pills').innerHTML = leadHtml;
+
+      // Region Select
+      const regSel = document.getElementById('region-select');
+      if (regSel.options.length === 0) {
+        const groups = ['National', 'Grouped', 'WPC Regions'];
+        regSel.innerHTML = groups.map(g => {
+          const items = state.regions.filter(r => r.group === g);
+          return `<optgroup label="${g}">${items.map(r => `<option value="${r.id}">${r.label}</option>`).join('')}</optgroup>`;
+        }).join('');
+      }
+      regSel.value = state.region;
+
+      const canZoom = state.region !== 'conus';
+      ['ctrl-zoom-btn', 'map-zoom-btn'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.disabled = !canZoom;
+        btn.classList.toggle('active', canZoom && state.zoomRegion);
+      });
+
+      // Threshold Pills (wETS + 8 official thresholds)
+      document.getElementById('thresh-pills').innerHTML =
+        `<button class="seg-btn wets-pill ${state.thresh === 'wets' ? 'active' : ''}" onclick="setThresh('wets')" title="Balanced Weighted ETS (Δt·√t) combining all 8 thresholds">wETS</button>` +
+        THRESHOLDS.map(t =>
+          `<button class="seg-btn ${state.thresh === t ? 'active' : ''}" onclick="setThresh('${t}')">${t}"</button>`
+        ).join('');
+
+      ['auto', 'smooth', 'raw'].forEach(sm => {
+        document.getElementById(`smooth-${sm}`)?.classList.toggle('active', state.smoothMode === sm);
+      });
+      ['swipe', 'side', 'diff'].forEach(mm => {
+        document.getElementById(`mode-${mm}`)?.classList.toggle('active', state.mapMode === mm);
+      });
+    }
+
+    function renderSidebar() {
+      const period = getCurrentPeriod();
+      if (!period) return;
+      document.getElementById('sidebar-metric-tag').textContent =
+        state.thresh === 'wets' ? 'wETS (ALL)' : `ETS @ ${state.thresh}"`;
+
+      let html = '';
+      GROUP_ORDER.forEach(g => {
+        const list = state.models.filter(m => m.group === g);
+        if (!list.length) return;
+        html += `<div class="group-hd">${g}</div>`;
+        list.forEach(m => {
+          const mLeads = getAvailableLeadStarts(period, m.id, state.accumDays);
+          const hasAny = mLeads.length > 0;
+          const active = state.modelId === m.id;
+          const lCheck = mLeads.includes(state.lead) ? state.lead : mLeads[0];
+          const sc = (hasAny && period.has_stage4 && state.accumDays === 1)
+            ? getScoreObj(period.id, m.id, lCheck)
+            : (hasAny && state.accumDays > 1 ? stormMetricsCache.get(`${period.id}_${state.accumDays}_${m.id}_${lCheck}_${state.region}`) : null);
+          const ets = getScoreMetricForThresh(sc, state.thresh).ets;
+          let chip = `<span class="score-chip chip-na">—</span>`;
+          if (!hasAny) chip = `<span class="score-chip chip-na">N/A</span>`;
+          else if (ets !== null) {
+            const cls = ets >= 0.40 ? 'chip-hi' : ets >= 0.22 ? 'chip-mid' : 'chip-lo';
+            chip = `<span class="score-chip ${cls}">${ets.toFixed(2)}</span>`;
+          }
+          html += `
+            <button class="model-btn ${active ? 'active' : ''}" ${hasAny ? `onclick="setModel('${m.id}')"` : 'disabled'}>
+              <span style="display:flex;align-items:center;gap:7px;min-width:0;overflow:hidden;">
+                <span class="dot" style="background:${m.color}"></span>
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${m.label}</span>
+              </span>
+              ${chip}
+            </button>`;
+        });
+      });
+      document.getElementById('model-list').innerHTML = html;
+    }
+
+    function updateSwipeClip() {
+      const pct = (state.swipePos * 100).toFixed(2);
+      const rightPct = (100 - state.swipePos * 100).toFixed(2);
+      document.getElementById('canvas-overlay').style.clipPath = `inset(0 ${rightPct}% 0 0)`;
+      document.getElementById('canvas-base').style.clipPath = `inset(0 0 0 ${pct}%)`;
+      document.getElementById('swipe-divider').style.left = `${pct}%`;
+    }
+
+    async function renderMapView() {
+      const seq = ++state.renderSeq;
+      const period = getCurrentPeriod();
+      if (!period) return;
+      const m = state.modelMap[state.modelId] || state.models[0];
+      const reg = getActiveRegion();
+      const hasObs = hasFullStage4ForStorm(period, state.accumDays);
+      const accumLbl = `${state.accumDays * 24}-hr`;
+      const leadLbl = formatLeadRange(state.lead, state.accumDays);
+
+      document.getElementById('map-model-pill').textContent = m.label;
+      document.getElementById('map-title-text').textContent =
+        `${accumLbl} QPF (${period.shift}) · ${leadLbl} · Valid ${period.date} · ${reg.short}`;
+      const verPill = document.getElementById('map-verif-pill');
+      verPill.textContent = hasObs ? 'Verified vs Stage IV' : 'Pending Stage IV Obs';
+      verPill.className = `pill-badge ${hasObs ? 'badge-live' : 'badge-demo'}`;
+
+      const errBox = document.getElementById('map-error-box');
+      errBox.classList.add('hidden');
+      renderColorbar();
+
+      const availLeads = getAvailableLeadStarts(period, m.id, state.accumDays);
+      let fcstRaw = null, obsRaw = null, errMsg = '';
+      if (!availLeads.includes(state.lead)) {
+        errMsg = `${m.label} has no ${leadLbl} (${accumLbl}) forecast for ${period.date} (${period.shift})`;
+      } else {
+        try {
+          fcstRaw = await loadStormAccumGrid(period.id, m.id, state.lead, state.accumDays);
+        } catch (err) {
+          errMsg = `Failed to load forecast grid: ${err.message}`;
+        }
+      }
+      if (hasObs) {
+        try {
+          obsRaw = await loadStormAccumGrid(period.id, '__stage4__', 0, state.accumDays);
+        } catch (err) {
+          console.warn('Stage IV load failed:', err.message);
+        }
+      }
+      if (seq !== state.renderSeq) return;
+
+      activeModelRaw = fcstRaw;
+      activeObsRaw = obsRaw;
+      activeStormMetrics = (state.accumDays > 1 && fcstRaw && obsRaw)
+        ? getCachedStormMetrics(period.id, state.accumDays, m.id, state.lead, state.region, fcstRaw, obsRaw)
+        : null;
+
+      const fcstDisp = fcstRaw ? getDisplayGrid(fcstRaw, `${period.id}|${state.accumDays}|${m.id}|${state.lead}`, m.id) : null;
+      const obsDisp = obsRaw ? getDisplayGrid(obsRaw, `${period.id}|${state.accumDays}|__stage4__`, '__stage4__') : null;
+
+      const singleWrap = document.getElementById('map-single-wrap');
+      const sideWrap = document.getElementById('map-side-wrap');
+
+      if (state.mapMode === 'side') {
+        singleWrap.classList.add('hidden');
+        sideWrap.classList.remove('hidden');
+        document.getElementById('side-tag-model').textContent = `${m.label} · ${leadLbl} (${accumLbl})`;
+        renderFieldToCanvas(document.getElementById('canvas-side-model'), fcstDisp, false);
+        renderFieldToCanvas(document.getElementById('canvas-side-obs'), obsDisp, false);
+        renderBordersRegionCrosshair(document.getElementById('canvas-side-borders-1'));
+        renderBordersRegionCrosshair(document.getElementById('canvas-side-borders-2'));
+      } else {
+        singleWrap.classList.remove('hidden');
+        sideWrap.classList.add('hidden');
+        const baseC = document.getElementById('canvas-base');
+        const overC = document.getElementById('canvas-overlay');
+        const div = document.getElementById('swipe-divider');
+        const tagL = document.getElementById('map-tag-left');
+        const tagR = document.getElementById('map-tag-right');
+
+        if (errMsg && !fcstRaw) {
+          errBox.innerHTML = `<div style="color:#fbbf24;font-weight:700;margin-bottom:4px;">Grid Unavailable</div><div>${errMsg}</div>`;
+          errBox.classList.remove('hidden');
+        }
+
+        if (state.mapMode === 'swipe') {
+          if (hasObs && obsDisp) {
+            renderFieldToCanvas(baseC, obsDisp, false);
+            renderFieldToCanvas(overC, fcstDisp, false);
+            overC.classList.remove('hidden');
+            div.classList.remove('hidden');
+            tagR.classList.remove('hidden');
+            tagL.textContent = `${m.label} · ${leadLbl} (${accumLbl})`;
+            updateSwipeClip();
+          } else {
+            baseC.style.clipPath = '';
+            overC.style.clipPath = '';
+            renderFieldToCanvas(baseC, fcstDisp, false);
+            overC.classList.add('hidden');
+            div.classList.add('hidden');
+            tagR.classList.add('hidden');
+            tagL.textContent = `${m.label} · ${leadLbl} (${accumLbl}) · Forecast Only`;
+          }
+        } else {
+          baseC.style.clipPath = '';
+          overC.style.clipPath = '';
+          overC.classList.add('hidden');
+          div.classList.add('hidden');
+          tagR.classList.add('hidden');
+          tagL.textContent = `${m.label} − Stage IV (${leadLbl} · ${accumLbl})`;
+          if (fcstRaw && obsRaw) {
+            const diff = new Float32Array(GRID_W * GRID_H);
+            for (let i = 0; i < diff.length; i++) {
+              const fv = fcstDisp[i], ov = obsDisp[i];
+              diff[i] = (Number.isFinite(fv) && Number.isFinite(ov)) ? (fv - ov) : NaN;
+            }
+            renderFieldToCanvas(baseC, diff, true);
+          } else {
+            renderFieldToCanvas(baseC, null, true);
+            if (!errMsg) {
+              errBox.innerHTML = `<div style="color:#fbbf24;font-weight:700;">Stage IV Observed Required for Bias / Diff</div>`;
+              errBox.classList.remove('hidden');
+            }
+          }
+        }
+        renderBordersRegionCrosshair(document.getElementById('canvas-borders'));
+      }
+
+      renderSidebar();
+      renderKpiAndDprog();
+      updateCursorHud();
+    }
+
+    function renderKpiAndDprog() {
+      const period = getCurrentPeriod();
+      if (!period) return;
+      const reg = getActiveRegion();
+      const sc = state.accumDays === 1 ? getScoreObj(period.id, state.modelId, state.lead) : activeStormMetrics;
+      const isWets = state.thresh === 'wets';
+      const met = getScoreMetricForThresh(sc, state.thresh);
+      const fb = met.fbias;
+      const fbColor = (fb == null) ? '#94a3b8' : Math.abs(fb - 1) <= 0.15 ? '#34d399' : Math.abs(fb - 1) <= 0.30 ? '#fbbf24' : '#fb7185';
+
+      const kpis = [
+        {
+          lbl: isWets ? 'wETS (ALL)' : `ETS (${state.thresh}")`,
+          val: fmtNum(met.ets, 3),
+          col: isWets ? '#a5b4fc' : '#38bdf8',
+          sub: (isWets && met.wetsObj) ? `1.00"+: ${Math.round(met.wetsObj.heavyShare)}%` : '',
+          wetsHover: isWets && !!met.wetsObj,
+        },
+        { lbl: isWets ? 'wFBIAS' : 'FREQ BIAS', val: fmtNum(met.fbias, 2), col: fbColor },
+        { lbl: isWets ? 'wFSS (50KM)' : 'FSS (50KM)', val: fmtNum(met.fss, 3), col: '#818cf8' },
+        { lbl: 'MAE (IN)', val: fmtNum(sc?.mae, 3), col: '#f8fafc' },
+        { lbl: 'MEAN BIAS', val: sc?.bias != null ? `${sc.bias >= 0 ? '+' : ''}${sc.bias.toFixed(3)}` : '—', col: '#f8fafc' },
+        { lbl: 'MAX FCST / OBS', val: sc ? `${fmtNum(sc.max_fcst, 2, '"')} / ${fmtNum(sc.max_obs, 2, '"')}` : '—', col: '#e2e8f0', sm: true },
+      ];
+      document.getElementById('kpi-strip').innerHTML = kpis.map(k => `
+        <div class="kpi-card" ${k.wetsHover ? 'style="cursor:help;" onmouseenter="showActiveKpiWetsTooltip(event)" onmousemove="positionWetsTooltip(event)" onmouseleave="hideWetsTooltip()"' : ''}>
+          <span class="kpi-lbl">${k.lbl}</span>
+          <span class="kpi-val" style="color:${k.col};${k.sm ? 'font-size:12px;' : ''}">${k.val}</span>
+          ${k.sub ? `<span class="kpi-sub">${k.sub}</span>` : ''}
+        </div>`).join('');
+
+      const m = state.modelMap[state.modelId];
+      const maxStart = 8 - state.accumDays;
+      const availLeads = getAvailableLeadStarts(period, m.id, state.accumDays);
+      document.getElementById('dprog-subtitle').textContent = `${m.label} · ${reg.short} · ${state.accumDays * 24}h · ${isWets ? 'wETS (Balanced)' : `@ ${state.thresh}"`}`;
+      const el = document.getElementById('dprog-bars');
+      el.style.gridTemplateColumns = `repeat(${maxStart}, minmax(0, 1fr))`;
+
+      let html = '';
+      for (let d = maxStart; d >= 1; d--) {
+        const avail = availLeads.includes(d);
+        const active = d === state.lead;
+        const scD = avail
+          ? (state.accumDays === 1 ? getScoreObj(period.id, m.id, d) : stormMetricsCache.get(`${period.id}_${state.accumDays}_${m.id}_${d}_${state.region}`))
+          : null;
+        const ets = getScoreMetricForThresh(scD, state.thresh).ets;
+        const hPct = ets != null ? Math.max(14, Math.min(100, Math.round(ets * 125))) : 12;
+        html += `
+          <button class="dprog-col" ${avail ? `onclick="setLead(${d})"` : 'disabled'}>
+            <span class="mono" style="font-size:9px;margin-bottom:2px;color:${active ? '#38bdf8' : '#94a3b8'};font-weight:${active ? 700 : 400};">${ets != null ? ets.toFixed(2) : '—'}</span>
+            <div class="dprog-bar" style="height:${hPct}%;background:${active ? (isWets ? '#818cf8' : '#38bdf8') : avail ? '#334155' : '#1e293b'};"></div>
+            <span class="mono" style="font-size:9px;margin-top:2px;color:${active ? '#38bdf8' : '#64748b'};font-weight:${active ? 700 : 400};">${formatLeadRange(d, state.accumDays)}</span>
+          </button>`;
+      }
+      el.innerHTML = html;
+    }
+
+    function updateCursorHud() {
+      const hud = document.getElementById('cursor-hud');
+      if (!state.hoverPoint) {
+        hud.innerHTML = `<span>Hover map to inspect Lat/Lon, Forecast, Stage IV &amp; Diff</span>`;
+        return;
+      }
+      const { lon, lat, gx, gy } = state.hoverPoint;
+      const idx = gy * GRID_W + gx;
+      const fVal = activeModelRaw ? activeModelRaw[idx] : NaN;
+      const oVal = activeObsRaw ? activeObsRaw[idx] : NaN;
+      const m = state.modelMap[state.modelId];
+      const fStr = Number.isFinite(fVal) ? `${fVal.toFixed(2)}"` : 'N/A';
+      const oStr = Number.isFinite(oVal) ? `${oVal.toFixed(2)}"` : 'N/A';
+      let diffHtml = '';
+      if (Number.isFinite(fVal) && Number.isFinite(oVal)) {
+        const df = fVal - oVal;
+        const col = df > 0.05 ? '#2dd4bf' : df < -0.05 ? '#fbbf24' : '#94a3b8';
+        diffHtml = `<span>Diff: <strong style="color:${col};">${df >= 0 ? '+' : ''}${df.toFixed(2)}"</strong></span>`;
+      }
+      hud.innerHTML = `
+        <span style="color:#94a3b8;">${lat.toFixed(2)}°N, ${Math.abs(lon).toFixed(2)}°W</span>
+        <span>${m?.label || 'Model'}: <strong style="color:#38bdf8;">${fStr}</strong></span>
+        <span>Stage IV: <strong style="color:#34d399;">${oStr}</strong></span>
+        ${diffHtml}`;
+    }
+
+    // =========================================================================
+    // 9. TAB 2: MULTI-PANEL COMPARE (2x2 & 3x2)
+    // =========================================================================
+    async function renderGridView() {
+      const seq = ++state.renderSeq;
+      const period = getCurrentPeriod();
+      if (!period) return;
+      const reg = getActiveRegion();
+      const hasObs = hasFullStage4ForStorm(period, state.accumDays);
+      const accumLbl = `${state.accumDays * 24}-hr`;
+
+      document.getElementById('grid-subtitle').textContent = `${accumLbl} · Valid ${period.date} (${period.shift}) · ${reg.short}`;
+      document.getElementById('grid-layout-4').classList.toggle('active', state.gridCount === 4);
+      document.getElementById('grid-layout-6').classList.toggle('active', state.gridCount === 6);
+      document.getElementById('grid-mode-qpf').classList.toggle('active', state.gridDisplayMode === 'qpf');
+      document.getElementById('grid-mode-diff').classList.toggle('active', state.gridDisplayMode === 'diff');
+
+      const container = document.getElementById('compare-grid');
+      container.className = `compare-grid ${state.gridCount === 6 ? 'cols-3' : 'cols-2'}`;
+
+      let gridObsData = null;
+      if (hasObs) {
+        try {
+          gridObsData = await loadStormAccumGrid(period.id, '__stage4__', 0, state.accumDays);
+        } catch {}
+      }
+      if (seq !== state.renderSeq) return;
+
+      const slots = state.gridSlots.slice(0, state.gridCount);
+      const maxStart = 8 - state.accumDays;
+      gridPanelData = new Array(slots.length).fill(null);
+
+      container.innerHTML = slots.map((slot, idx) => {
+        const isObsSlot = slot.modelId === '__stage4__';
+        const leadOpts = Array.from({ length: maxStart }, (_, k) => k + 1)
+          .map(d => `<option value="${d}" ${d === slot.lead ? 'selected' : ''}>${formatLeadRange(d, state.accumDays)}</option>`).join('');
+        const modelOpts = `<option value="__stage4__" ${isObsSlot ? 'selected' : ''}>Stage IV (Observed)</option>` +
+          state.models.map(m => `<option value="${m.id}" ${slot.modelId === m.id ? 'selected' : ''}>${m.label}</option>`).join('');
+
+        return `
+          <div class="panel-card ${isObsSlot ? 'obs-card' : ''}">
+            <div class="panel-hd">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <select class="select-box" onchange="setGridSlotModel(${idx}, this.value)">${modelOpts}</select>
+                ${isObsSlot ? '' : `<select class="select-box" onchange="setGridSlotLead(${idx}, parseInt(this.value))">${leadOpts}</select>`}
+              </div>
+              <div id="grid-badges-${idx}" style="display:flex;align-items:center;gap:5px;"></div>
+            </div>
+            <div class="panel-canvas-wrap" data-grid-slot="${idx}">
+              <canvas id="grid-canvas-${idx}"></canvas>
+              <canvas id="grid-borders-${idx}" style="pointer-events:none;z-index:10;"></canvas>
+            </div>
+          </div>`;
+      }).join('');
+
+      document.querySelectorAll('[data-grid-slot]').forEach(el => {
+        el.onmousemove = (e) => handleMapHover(e, el, true);
+        el.onmouseleave = () => { state.hoverPoint = null; refreshGridCrosshairs(); };
+      });
+
+      await Promise.all(slots.map(async (slot, idx) => {
+        const isObsSlot = slot.modelId === '__stage4__';
+        let rawData = null;
+        if (isObsSlot) {
+          rawData = gridObsData;
+        } else {
+          const avail = getAvailableLeadStarts(period, slot.modelId, state.accumDays);
+          if (avail.includes(slot.lead)) {
+            try { rawData = await loadStormAccumGrid(period.id, slot.modelId, slot.lead, state.accumDays); } catch {}
+          }
+        }
+        if (seq !== state.renderSeq) return;
+        gridPanelData[idx] = { slot, rawData };
+
+        const badgesEl = document.getElementById(`grid-badges-${idx}`);
+        let badgesHtml = '';
+        if (isObsSlot) {
+          let maxO = 0;
+          if (rawData) {
+            const mask = regionLandMasks[state.region] || conusLandMask;
+            for (let i = 0; i < rawData.length; i++) if (mask[i] && rawData[i] > maxO) maxO = rawData[i];
+          }
+          badgesHtml = `<span class="score-chip chip-hi">Max ${rawData ? maxO.toFixed(2) + '"' : '—'}</span>`;
+        } else {
+          const m = state.modelMap[slot.modelId];
+          const sc = hasObs
+            ? (state.accumDays === 1
+                ? getScoreObj(period.id, m.id, slot.lead)
+                : (rawData && gridObsData ? getCachedStormMetrics(period.id, state.accumDays, m.id, slot.lead, state.region, rawData, gridObsData) : null))
+            : null;
+          const isWets = state.thresh === 'wets';
+          const ets = getScoreMetricForThresh(sc, state.thresh).ets;
+          const mae = sc?.mae;
+          badgesHtml = `
+            <span class="score-chip chip-mid">${isWets ? 'wETS' : 'ETS'} ${ets != null ? ets.toFixed(2) : '—'}</span>
+            <span class="score-chip chip-na">MAE ${mae != null ? mae.toFixed(2) : '—'}</span>
+            <button class="btn-outline" style="padding:2px 7px;font-size:10px;" onclick="inspectModel('${m.id}', ${slot.lead})">Inspect</button>`;
+        }
+        if (badgesEl) badgesEl.innerHTML = badgesHtml;
+
+        const canvas = document.getElementById(`grid-canvas-${idx}`);
+        const disp = rawData ? getDisplayGrid(rawData, `${period.id}|${state.accumDays}|${slot.modelId}|${slot.lead}`, slot.modelId) : null;
+        if (!isObsSlot && state.gridDisplayMode === 'diff' && disp && gridObsData) {
+          const obsDisp = getDisplayGrid(gridObsData, `${period.id}|${state.accumDays}|__stage4__`, '__stage4__');
+          const diff = new Float32Array(GRID_W * GRID_H);
+          for (let i = 0; i < diff.length; i++) {
+            diff[i] = (Number.isFinite(disp[i]) && Number.isFinite(obsDisp[i])) ? (disp[i] - obsDisp[i]) : NaN;
+          }
+          renderFieldToCanvas(canvas, diff, true);
+        } else {
+          renderFieldToCanvas(canvas, disp, false);
+        }
+        renderBordersRegionCrosshair(document.getElementById(`grid-borders-${idx}`));
+      }));
+    }
+
+    function refreshGridCrosshairs() {
+      for (let i = 0; i < state.gridCount; i++) {
+        renderBordersRegionCrosshair(document.getElementById(`grid-borders-${i}`));
+      }
+      const hud = document.getElementById('grid-cursor-hud');
+      if (!state.hoverPoint) {
+        hud.textContent = 'Hover any panel for synced crosshair readout';
+        return;
+      }
+      const { lon, lat, gx, gy } = state.hoverPoint;
+      const idx = gy * GRID_W + gx;
+      const parts = [`${lat.toFixed(2)}°N, ${Math.abs(lon).toFixed(2)}°W`];
+      gridPanelData.forEach(item => {
+        if (!item) return;
+        const lbl = item.slot.modelId === '__stage4__' ? 'Stage IV' : (state.modelMap[item.slot.modelId]?.label || item.slot.modelId);
+        const v = item.rawData ? item.rawData[idx] : NaN;
+        parts.push(`${lbl}: ${Number.isFinite(v) ? v.toFixed(2) + '"' : '—'}`);
+      });
+      hud.textContent = parts.join('  ·  ');
+    }
+
+    // =========================================================================
+    // 10. TAB 3: SCORECARD, CASE MATCHING, TOP 3 / BOT 3, DECAY, REGIONS, TREND
+    // =========================================================================
+    function getWindowPeriodIds(regionId = state.region) {
+      const regScores = state.scoresByRegion[regionId] || {};
+      const allPids = Object.keys(regScores).sort(); // oldest -> newest
+      const filtered = allPids.filter(pid => {
+        if (state.shiftFilter === 'ALL') return true;
+        return state.shiftFilter === '12Z-12Z' ? pid.endsWith('_12Z') : pid.endsWith('_00Z');
+      });
+      if (!filtered.length) return [];
+
+      if (state.scoreWindow === 'single') {
+        const cur = getCurrentPeriod();
+        if (cur && regScores[cur.id]) return [cur.id];
+        return [filtered[filtered.length - 1]];
+      }
+      const win = SCORECARD_WINDOWS.find(w => w.id === state.scoreWindow) || SCORECARD_WINDOWS[4];
+      if (win.days >= 9999) return filtered;
+      const latestMs = parsePeriodUtc(filtered[filtered.length - 1]);
+      if (latestMs == null) return filtered;
+      const cutoff = latestMs - win.days * 86400000;
+      return filtered.filter(pid => {
+        const ms = parsePeriodUtc(pid);
+        return ms != null && ms >= cutoff;
+      });
+    }
+
+    function getMatchedPeriodPool(lead, regionId = state.region) {
+      const basePids = getWindowPeriodIds(regionId);
+      const isMatched = state.matchModel !== 'all' && !!state.modelMap[state.matchModel];
+      if (!isMatched) {
+        return { isMatched: false, anchorId: null, anchorLabel: 'All', refPids: basePids, refN: basePids.length, baseN: basePids.length };
+      }
+      const regScores = state.scoresByRegion[regionId] || {};
+      const leadKey = String(lead);
+      const refPids = basePids.filter(pid => !!regScores[pid]?.[state.matchModel]?.[leadKey]);
+      return {
+        isMatched: true,
+        anchorId: state.matchModel,
+        anchorLabel: state.modelMap[state.matchModel].label,
+        refPids,
+        refN: refPids.length,
+        baseN: basePids.length,
+      };
+    }
+
+    function aggregateModelOverPeriods(pids, modelId, lead, thresh, regionId = state.region) {
+      const regScores = state.scoresByRegion[regionId] || {};
+      let cases = 0, sumMae = 0, sumBias = 0;
+
+      const pooled = {};
+      THRESHOLDS.forEach(t => {
+        pooled[t] = { h: 0, m: 0, fa: 0, n: 0, hasCounts: true, sumEts: 0, nEts: 0, sumFb: 0, nFb: 0, sumPod: 0, nPod: 0, sumFar: 0, nFar: 0, sumFss: 0, nFss: 0 };
+      });
+
+      for (const pid of pids) {
+        const sc = regScores[pid]?.[modelId]?.[String(lead)];
+        if (!sc) continue;
+        cases++;
+        if (sc.mae != null) sumMae += sc.mae;
+        if (sc.bias != null) sumBias += sc.bias;
+        for (const t of THRESHOLDS) {
+          const d = sc.thresholds?.[t];
+          if (!d) continue;
+          const acc = pooled[t];
+          if (d.h != null && d.m != null && d.fa != null && d.n != null) {
+            acc.h += d.h; acc.m += d.m; acc.fa += d.fa; acc.n += d.n;
+          } else acc.hasCounts = false;
+          if (d.ets != null) { acc.sumEts += d.ets; acc.nEts++; }
+          if (d.fbias != null) { acc.sumFb += d.fbias; acc.nFb++; }
+          if (d.pod != null) { acc.sumPod += d.pod; acc.nPod++; }
+          if (d.far != null) { acc.sumFar += d.far; acc.nFar++; }
+          if (d.fss != null) { acc.sumFss += d.fss; acc.nFss++; }
+        }
+      }
+      if (!cases) return null;
+
+      const pooledThresholds = {};
+      for (const t of THRESHOLDS) {
+        const acc = pooled[t];
+        let ets = null, fbias = null, pod = null, far = null;
+        if (acc.hasCounts && acc.n > 0) {
+          const hRand = ((acc.h + acc.m) * (acc.h + acc.fa)) / acc.n;
+          const denom = acc.h + acc.m + acc.fa - hRand;
+          ets = denom > 0 ? (acc.h - hRand) / denom : null;
+          fbias = (acc.h + acc.m) > 0 ? (acc.h + acc.fa) / (acc.h + acc.m) : null;
+          pod = (acc.h + acc.m) > 0 ? acc.h / (acc.h + acc.m) : null;
+          far = (acc.h + acc.fa) > 0 ? acc.fa / (acc.h + acc.fa) : null;
+        } else {
+          ets = acc.nEts ? acc.sumEts / acc.nEts : null;
+          fbias = acc.nFb ? acc.sumFb / acc.nFb : null;
+          pod = acc.nPod ? acc.sumPod / acc.nPod : null;
+          far = acc.nFar ? acc.sumFar / acc.nFar : null;
+        }
+        pooledThresholds[t] = {
+          h: acc.hasCounts ? acc.h : null,
+          m: acc.hasCounts ? acc.m : null,
+          fa: acc.hasCounts ? acc.fa : null,
+          n: acc.hasCounts ? acc.n : null,
+          ets, fbias, pod, far,
+          fss: acc.nFss ? acc.sumFss / acc.nFss : null,
+        };
+      }
+
+      const wetsObj = computeWeightedMetrics(pooledThresholds);
+      const isWets = thresh === 'wets';
+      const activeT = !isWets ? pooledThresholds[thresh] : null;
+
+      return {
+        cases,
+        ets: isWets ? (wetsObj?.wets ?? null) : (activeT?.ets ?? null),
+        wets: wetsObj?.wets ?? null,
+        wetsObj,
+        fbias: isWets ? (wetsObj?.wfbias ?? null) : (activeT?.fbias ?? null),
+        pod: isWets ? null : (activeT?.pod ?? null),
+        far: isWets ? null : (activeT?.far ?? null),
+        fss: isWets ? (wetsObj?.wfss ?? null) : (activeT?.fss ?? null),
+        mae: sumMae / cases,
+        bias: sumBias / cases,
+      };
+    }
+
+    function computeDailyEtsConsistency(pids, cohortIds, lead, thresh, regionId = state.region) {
+      const regScores = state.scoresByRegion[regionId] || {};
+      const leadKey = String(lead);
+      const isWets = thresh === 'wets';
+      const TOL = 1e-4;
+      const statsByModel = {};
+      cohortIds.forEach(id => {
+        statsByModel[id] = { rankedN: 0, top3Count: 0, bot3Count: 0, win1Count: 0, sumRank: 0 };
+      });
+
+      let rankedCases = 0, skippedCases = 0;
+      for (const pid of pids) {
+        const pObj = regScores[pid];
+        if (!pObj) { skippedCases++; continue; }
+
+        const entries = [];
+        let hasObsRain = false;
+        let maxEts = -Infinity;
+
+        for (const id of cohortIds) {
+          const thObj = pObj[id]?.[leadKey]?.thresholds;
+          if (!thObj) continue;
+          let score = null;
+          if (isWets) {
+            const wObj = computeWeightedMetrics(thObj);
+            if (wObj && wObj.wets !== null && Number.isFinite(wObj.wets)) {
+              score = wObj.wets;
+              if (wObj.breakdown.some(b => b.obsPts > 0)) hasObsRain = true;
+            }
+          } else {
+            const t = thObj[thresh];
+            if (t && t.ets !== null && t.ets !== undefined && Number.isFinite(t.ets)) {
+              score = t.ets;
+              if ((t.obs_pts ?? ((t.h ?? 0) + (t.m ?? 0))) > 0) hasObsRain = true;
+            }
+          }
+          if (score === null) continue;
+          if (score > maxEts) maxEts = score;
+          entries.push({ id, ets: score });
+        }
+
+        if (!hasObsRain || maxEts <= 0 || entries.length < 6) {
+          skippedCases++;
+          continue;
+        }
+        rankedCases++;
+
+        // Descending competition rank for Top 3 (1, 1, 3...)
+        const desc = entries.slice().sort((a, b) => b.ets - a.ets);
+        const topCutoff = desc[2].ets - TOL;
+        const win1Cutoff = desc[0].ets - TOL;
+
+        // Ascending competition rank for Bottom 3
+        const asc = entries.slice().sort((a, b) => a.ets - b.ets);
+        const botCutoff = asc[2].ets + TOL;
+
+        let curRank = 1;
+        for (let i = 0; i < desc.length; i++) {
+          if (i > 0 && desc[i - 1].ets - desc[i].ets > TOL) curRank = i + 1;
+          const e = desc[i];
+          const st = statsByModel[e.id];
+          st.rankedN++;
+          st.sumRank += curRank;
+          if (e.ets >= win1Cutoff) st.win1Count++;
+          if (e.ets >= topCutoff) st.top3Count++;
+          if (e.ets <= botCutoff) st.bot3Count++;
+        }
+      }
+
+      for (const id of cohortIds) {
+        const st = statsByModel[id];
+        st.top3Pct = st.rankedN > 0 ? (st.top3Count / st.rankedN) * 100 : null;
+        st.bot3Pct = st.rankedN > 0 ? (st.bot3Count / st.rankedN) * 100 : null;
+        st.avgRank = st.rankedN > 0 ? st.sumRank / st.rankedN : null;
+      }
+      return { rankedCases, skippedCases, statsByModel };
+    }
+
+    function renderScorecardToolbar() {
+      document.getElementById('window-pills').innerHTML = SCORECARD_WINDOWS.map(w =>
+        `<button class="seg-btn ${state.scoreWindow === w.id ? 'active' : ''}" onclick="setScoreWindow('${w.id}')">${w.label}</button>`
+      ).join('');
+
+      const matchSel = document.getElementById('match-select');
+      if (matchSel.options.length === 0) {
+        let html = `<option value="all">All (Unmatched)</option>`;
+        GROUP_ORDER.forEach(g => {
+          const list = state.models.filter(m => m.group === g);
+          if (!list.length) return;
+          html += `<optgroup label="${g}">${list.map(m => `<option value="${m.id}">${m.label}</option>`).join('')}</optgroup>`;
+        });
+        matchSel.innerHTML = html;
+      }
+      matchSel.value = state.matchModel;
+
+      const fmBtn = document.getElementById('full-match-btn');
+      fmBtn.disabled = state.matchModel === 'all';
+      fmBtn.classList.toggle('active', state.matchModel !== 'all' && state.fullMatchOnly);
+    }
+
+    function renderScorecardView() {
+      renderScorecardToolbar();
+      const reg = getActiveRegion();
+      const pool = getMatchedPeriodPool(state.lead, state.region);
+      const winObj = SCORECARD_WINDOWS.find(w => w.id === state.scoreWindow) || SCORECARD_WINDOWS[4];
+      const isWets = state.thresh === 'wets';
+      const threshLabel = isWets ? 'wETS (Balanced Δt·√t)' : `≥ ${state.thresh}"`;
+      const matchTag = pool.isMatched
+        ? `Matched: ${pool.anchorLabel} (${pool.refN} cases${state.fullMatchOnly ? ', Full Only' : ''})`
+        : `Unmatched (${pool.refN} cases)`;
+
+      document.getElementById('scorecard-meta').textContent = `${reg.label} · ${winObj.label} · ${matchTag} · Day ${state.lead} · ${threshLabel}`;
+      document.getElementById('sc-table-title').textContent = `Ranked Scorecard — ${reg.short} · Day ${state.lead} · ${isWets ? 'wETS (ALL)' : `@ ${state.thresh}"`}`;
+      document.getElementById('th-ets').textContent = isWets ? 'wETS*' : 'ETS';
+      document.getElementById('th-fbias').textContent = isWets ? 'wFBIAS' : 'Freq Bias';
+      document.getElementById('th-fss').textContent = isWets ? 'wFSS' : 'FSS';
+      document.getElementById('scatter-title').textContent = isWets ? 'wETS vs. Weighted Freq Bias' : 'ETS vs. Frequency Bias';
+
+      const warnEl = document.getElementById('sc-anchor-warn');
+      if (pool.isMatched && pool.refN === 0) {
+        warnEl.classList.remove('hidden');
+        warnEl.innerHTML = `
+          <span><strong>${pool.anchorLabel}</strong> has no verified Day ${state.lead} forecasts in ${reg.short} (${winObj.label}).</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-outline" onclick="setMatchModel('wpc')">Match WPC</button>
+            <button class="btn-outline" onclick="setMatchModel('all')">Show All (Unmatched)</button>
+          </div>`;
+      } else {
+        warnEl.classList.add('hidden');
+      }
+
+      let rows = [];
+      let hiddenPartialCount = 0;
+      if (pool.refPids.length) {
+        for (const m of state.models) {
+          const agg = aggregateModelOverPeriods(pool.refPids, m.id, state.lead, state.thresh, state.region);
+          if (!agg) continue;
+          const isPartial = pool.isMatched && agg.cases < pool.refN;
+          if (pool.isMatched && state.fullMatchOnly && isPartial) {
+            hiddenPartialCount++;
+            continue;
+          }
+          rows.push({
+            m,
+            ...agg,
+            isMatched: pool.isMatched,
+            isAnchor: pool.isMatched && m.id === pool.anchorId,
+            isPartial,
+            refN: pool.refN,
+          });
+        }
+      }
+
+      const cohortIds = rows.map(r => r.m.id);
+      const consistency = computeDailyEtsConsistency(pool.refPids, cohortIds, state.lead, state.thresh, state.region);
+      rows.forEach(r => {
+        Object.assign(r, consistency.statsByModel[r.m.id] || {
+          rankedN: 0, top3Count: 0, bot3Count: 0, win1Count: 0, top3Pct: null, bot3Pct: null, avgRank: null,
+        });
+      });
+
+      document.getElementById('sc-table-sub').textContent =
+        `Ranked by ${isWets ? 'wETS (Balanced Δt·√t)' : `ETS @ ${state.thresh}"`}: ${consistency.rankedCases} active case${consistency.rankedCases === 1 ? '' : 's'} · ${consistency.skippedCases} dry/small-field skipped · Click row to inspect`;
+
+      const matchNoteEl = document.getElementById('sc-match-note');
+      if (hiddenPartialCount > 0) {
+        matchNoteEl.innerHTML = `${hiddenPartialCount} partial model${hiddenPartialCount > 1 ? 's' : ''} hidden · <button style="background:none;border:none;color:#38bdf8;cursor:pointer;font-family:var(--font-mono);font-size:11px;text-decoration:underline;" onclick="toggleFullMatchOnly()">Show all</button>`;
+      } else {
+        matchNoteEl.textContent = pool.isMatched ? `Anchor: ${pool.anchorLabel} (${pool.refN} cases)` : `${rows.length} models`;
+      }
+
+      // Compute rank by active ETS/wETS first
+      rows.sort((a, b) => (b.ets ?? -999) - (a.ets ?? -999));
+      rows.forEach((r, idx) => { r.rank = idx + 1; });
+
+      // Apply user sort
+      const k = state.sortKey;
+      const dir = state.sortAsc ? 1 : -1;
+      rows.sort((a, b) => {
+        if (k === 'label') return a.m.label.localeCompare(b.m.label) * dir;
+        if (k === 'group') return a.m.group.localeCompare(b.m.group) * dir;
+        if (k === 'fbias') {
+          const av = a.fbias == null ? 999 : Math.abs(a.fbias - 1);
+          const bv = b.fbias == null ? 999 : Math.abs(b.fbias - 1);
+          return (av - bv) * (state.sortAsc ? 1 : -1);
+        }
+        const av = a[k] ?? (state.sortAsc ? 99999 : -99999);
+        const bv = b[k] ?? (state.sortAsc ? 99999 : -99999);
+        return (av - bv) * dir;
+      });
+
+      const mixSource = rows.find(r => r.isAnchor && r.wetsObj) || rows.find(r => r.wetsObj);
+      renderWetsMixBar(
+        document.getElementById('wets-mix-bar'),
+        mixSource?.wetsObj || null,
+        `wETS Weight Mix (${mixSource ? mixSource.m.label : reg.short})`
+      );
+
+      lastScorecardRowMap = new Map(rows.map(r => [r.m.id, r]));
+      document.getElementById('scorecard-tbody').innerHTML = rows.length ? rows.map(r => {
+        const fbCol = r.fbias == null ? '#94a3b8' : Math.abs(r.fbias - 1) <= 0.15 ? '#34d399' : Math.abs(r.fbias - 1) <= 0.30 ? '#fbbf24' : '#fb7185';
+        const casesCell = !r.isMatched
+          ? `<span style="color:#94a3b8;">${r.cases}</span>`
+          : r.isPartial
+            ? `<span class="score-chip chip-lo" title="Partial coverage (${r.cases} of ${r.refN} ${pool.anchorLabel} cases)">${r.cases}/${r.refN}</span>`
+            : `<span style="color:#34d399;">${r.cases}/${r.refN}</span>`;
+        const consTip = r.rankedN > 0
+          ? `Top 3 models: ${r.top3Count}/${r.rankedN} ranked cases (${Math.round(r.top3Pct)}%) · #1 Wins: ${r.win1Count} · Bot 3 models: ${r.bot3Count}/${r.rankedN} (${Math.round(r.bot3Pct)}%) · Avg Rank: ${r.avgRank.toFixed(1)}`
+          : 'No ranked cases (dry/zero-skill or <6 models)';
+        const top3Html = r.rankedN > 0
+          ? `<div class="cons-cell" title="${consTip}"><span style="color:#34d399;font-weight:600;">${Math.round(r.top3Pct)}%</span><div class="cons-bar-bg"><div class="cons-bar-fill" style="width:${Math.min(100, Math.round(r.top3Pct))}%;background:#34d399;"></div></div></div>`
+          : `<span style="color:#64748b;" title="${consTip}">—</span>`;
+        const bot3Col = r.bot3Pct != null && r.bot3Pct >= 25 ? '#fb7185' : '#fbbf24';
+        const bot3Html = r.rankedN > 0
+          ? `<div class="cons-cell" title="${consTip}"><span style="color:${bot3Col};font-weight:600;">${Math.round(r.bot3Pct)}%</span><div class="cons-bar-bg"><div class="cons-bar-fill" style="width:${Math.min(100, Math.round(r.bot3Pct))}%;background:${bot3Col};"></div></div></div>`
+          : `<span style="color:#64748b;" title="${consTip}">—</span>`;
+        const wetsCellHtml = r.wets != null
+          ? `<span class="wets-cell" onmouseenter="showWetsTooltipByModel(event, '${r.m.id}')" onmousemove="positionWetsTooltip(event)" onmouseleave="hideWetsTooltip()">${r.wets.toFixed(3)}</span>`
+          : `<span style="color:#64748b;">—</span>`;
+        return `
+          <tr class="${r.m.id === state.modelId ? 'active-row' : ''}" onclick="inspectModel('${r.m.id}', ${state.lead})">
+            <td class="mono" style="color:#64748b;">${r.rank}</td>
+            <td><span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;"><span class="dot" style="background:${r.m.color}"></span>${r.m.label}${r.isAnchor ? '<span class="badge-anchor">Anchor</span>' : ''}</span></td>
+            <td style="color:#94a3b8;font-size:11px;">${r.m.group}</td>
+            <td style="color:#38bdf8;font-weight:700;">${fmtNum(r.ets, 3)}</td>
+            <td>${wetsCellHtml}</td>
+            <td>${top3Html}</td>
+            <td>${bot3Html}</td>
+            <td style="color:${fbCol};font-weight:600;">${fmtNum(r.fbias, 2)}</td>
+            <td>${fmtNum(r.pod, 3)}</td>
+            <td>${fmtNum(r.far, 3)}</td>
+            <td style="color:#818cf8;">${fmtNum(r.fss, 3)}</td>
+            <td>${fmtNum(r.mae, 3)}</td>
+            <td>${r.bias != null ? (r.bias >= 0 ? '+' : '') + r.bias.toFixed(3) : '—'}</td>
+            <td>${casesCell}</td>
+          </tr>`;
+      }).join('') : `<tr><td colspan="14" style="text-align:center;padding:24px;color:#64748b;">No verified scores available for ${reg.label} Day ${state.lead}</td></tr>`;
+
+      drawScatterCanvas(rows);
+      renderDecayControls();
+      drawDecayCanvas();
+      renderRegionSnapshot();
+      renderTrendControls();
+      drawTrendCanvas();
+    }
+
+    // ===== HiDPI CANVAS CHARTS =====
+    function setupHiDPICanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(200, Math.floor(rect.width));
+      const h = Math.max(160, Math.floor(rect.height));
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function drawScatterCanvas(rows) {
+      const canvas = document.getElementById('canvas-scatter');
+      if (!canvas) return;
+      const { ctx, w, h } = setupHiDPICanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+
+      const pts = rows.filter(r => r.ets != null && r.fbias != null);
+      if (!pts.length) {
+        ctx.fillStyle = '#64748b'; ctx.font = '12px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
+        ctx.fillText('No scatter points available', w / 2, h / 2);
+        scatterPointsMeta = [];
+        return;
+      }
+
+      const pad = { l: 44, r: 16, t: 16, b: 32 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      const minX = Math.min(0.5, ...pts.map(p => p.fbias - 0.1));
+      const maxX = Math.max(1.5, ...pts.map(p => p.fbias + 0.1));
+      const minY = Math.min(0, ...pts.map(p => p.ets - 0.05));
+      const maxY = Math.max(0.5, ...pts.map(p => p.ets + 0.08));
+
+      const sx = x => pad.l + ((x - minX) / (maxX - minX)) * pw;
+      const sy = y => pad.t + ph - ((y - minY) / (maxY - minY)) * ph;
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#64748b';
+      for (let i = 0; i <= 4; i++) {
+        const yv = minY + (i / 4) * (maxY - minY);
+        const py = sy(yv);
+        ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(w - pad.r, py); ctx.stroke();
+        ctx.textAlign = 'right'; ctx.fillText(yv.toFixed(2), pad.l - 6, py + 3);
+
+        const xv = minX + (i / 4) * (maxX - minX);
+        const px = sx(xv);
+        ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, h - pad.b); ctx.stroke();
+        ctx.textAlign = 'center'; ctx.fillText(xv.toFixed(2), px, h - pad.b + 14);
+      }
+
+      // Ideal Bias = 1.00 line
+      if (1.0 >= minX && 1.0 <= maxX) {
+        const x1 = sx(1.0);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.55)';
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.moveTo(x1, pad.t); ctx.lineTo(x1, h - pad.b); ctx.stroke();
+        ctx.restore();
+      }
+
+      scatterPointsMeta = [];
+      for (const r of pts) {
+        const x = sx(r.fbias), y = sy(r.ets);
+        scatterPointsMeta.push({ x, y, r });
+        ctx.beginPath();
+        ctx.arc(x, y, r.isAnchor ? 6.5 : 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = r.m.color;
+        ctx.fill();
+        if (r.isPartial) {
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#fbbf24';
+          ctx.stroke();
+        } else if (r.isAnchor) {
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#f8fafc';
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '9.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(r.m.label, x + 8, y + 3);
+      }
+    }
+
+    function renderDecayControls() {
+      ['wets', 'ets', 'fbias', 'fss', 'mae', 'bias'].forEach(m => {
+        document.getElementById(`decay-metric-${m}`)?.classList.toggle('active', state.decayMetric === m);
+      });
+      document.getElementById('decay-model-chips').innerHTML = state.models.map(m => `
+        <button class="m-chip ${state.decayModels.includes(m.id) ? 'active' : ''}" onclick="toggleDecayModel('${m.id}')">
+          <span class="dot" style="background:${m.color}"></span>${m.label}
+        </button>`).join('');
+    }
+
+    function drawDecayCanvas() {
+      const canvas = document.getElementById('canvas-decay');
+      if (!canvas) return;
+      const { ctx, w, h } = setupHiDPICanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+
+      const reg = getActiveRegion();
+      const winObj = SCORECARD_WINDOWS.find(x => x.id === state.scoreWindow) || SCORECARD_WINDOWS[4];
+      const effMetric = (state.thresh === 'wets' && state.decayMetric === 'ets') ? 'wets' : state.decayMetric;
+      const mLabels = { wets: 'wETS (Balanced)', ets: 'ETS', fbias: 'Freq Bias', fss: 'FSS (50km)', mae: 'MAE (in)', bias: 'Mean Bias (in)' };
+      const poolsByLead = LEADS.map(l => getMatchedPeriodPool(l.day, state.region));
+      const matchDesc = state.matchModel === 'all'
+        ? 'Unmatched'
+        : `Matched per lead to ${poolsByLead[0].anchorLabel}${state.fullMatchOnly ? ' · Full Match Only' : ''}`;
+      document.getElementById('decay-title').textContent = `Lead-Time Decay (D1 → D7) — ${mLabels[effMetric]} · ${reg.short}`;
+      document.getElementById('decay-subtitle').textContent = `${winObj.label} · ${matchDesc} · Shift: ${state.shiftFilter} · ${effMetric === 'wets' ? 'All 8 Thresholds (Δt·√t)' : `Thresh ≥ ${state.thresh}"`} · Click any lead day to inspect`;
+
+      if (!poolsByLead.some(p => p.refN > 0)) { decaySeriesMeta = null; return; }
+      const series = state.decayModels.filter(id => state.modelMap[id]).map(id => {
+        const m = state.modelMap[id];
+        const pts = LEADS.map((l, idx) => {
+          const pool = poolsByLead[idx];
+          if (!pool.refN) return { val: null, cases: 0, refN: 0, isMatched: pool.isMatched, isPartial: false };
+          const agg = aggregateModelOverPeriods(pool.refPids, id, l.day, effMetric === 'wets' ? 'wets' : state.thresh, state.region);
+          if (!agg) return { val: null, cases: 0, refN: pool.refN, isMatched: pool.isMatched, isPartial: false };
+          const isPartial = pool.isMatched && agg.cases < pool.refN;
+          if (pool.isMatched && state.fullMatchOnly && isPartial) {
+            return { val: null, cases: agg.cases, refN: pool.refN, isMatched: true, isPartial: true };
+          }
+          return { val: agg[effMetric], cases: agg.cases, refN: pool.refN, isMatched: pool.isMatched, isPartial };
+        });
+        return { m, pts };
+      });
+
+      const allVals = series.flatMap(s => s.pts.map(p => p.val)).filter(v => v != null && Number.isFinite(v));
+      if (!allVals.length) {
+        ctx.fillStyle = '#64748b'; ctx.font = '12px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
+        ctx.fillText('No verified data for selected models', w / 2, h / 2);
+        decaySeriesMeta = null; return;
+      }
+
+      const pad = { l: 48, r: 22, t: 16, b: 30 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      let minY = Math.min(...allVals), maxY = Math.max(...allVals);
+      if (effMetric === 'fbias') { minY = Math.min(0.6, minY); maxY = Math.max(1.4, maxY); }
+      else if (effMetric === 'bias') { const ab = Math.max(0.08, Math.abs(minY), Math.abs(maxY)); minY = -ab; maxY = ab; }
+      else { minY = Math.min(0, minY); maxY = Math.max(minY + 0.1, maxY * 1.1); }
+
+      const sx = i => pad.l + (i / (LEADS.length - 1)) * pw;
+      const sy = v => pad.t + ph - ((v - minY) / (maxY - minY)) * ph;
+
+      // Highlight active lead column
+      const actX = sx(state.lead - 1);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+      ctx.fillRect(actX - 24, pad.t, 48, ph);
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#64748b';
+      for (let i = 0; i <= 4; i++) {
+        const v = minY + (i / 4) * (maxY - minY);
+        const py = sy(v);
+        ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(w - pad.r, py); ctx.stroke();
+        ctx.textAlign = 'right'; ctx.fillText(v.toFixed(2), pad.l - 6, py + 3);
+      }
+
+      LEADS.forEach((l, i) => {
+        const px = sx(i);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = l.day === state.lead ? '#38bdf8' : '#94a3b8';
+        ctx.fillText(`Day ${l.day}`, px, h - pad.b + 16);
+      });
+
+      if (effMetric === 'fbias' || effMetric === 'bias') {
+        const refVal = effMetric === 'fbias' ? 1.0 : 0.0;
+        const ry = sy(refVal);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.5)';
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.moveTo(pad.l, ry); ctx.lineTo(w - pad.r, ry); ctx.stroke();
+        ctx.restore();
+      }
+
+      for (const s of series) {
+        ctx.save();
+        ctx.strokeStyle = s.m.color;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        let started = false;
+        s.pts.forEach((p, i) => {
+          if (p.val == null) { started = false; return; }
+          const x = sx(i), y = sy(p.val);
+          if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        s.pts.forEach((p, i) => {
+          if (p.val == null) return;
+          ctx.beginPath();
+          ctx.arc(sx(i), sy(p.val), 3.8, 0, Math.PI * 2);
+          ctx.fillStyle = s.m.color;
+          ctx.fill();
+        });
+        ctx.restore();
+      }
+
+      decaySeriesMeta = { series, pad, pw, effMetric, sx };
+    }
+
+    function renderRegionSnapshot() {
+      const m = state.modelMap[state.modelId] || state.models[0];
+      const isWets = state.thresh === 'wets';
+      document.getElementById('region-snap-title').textContent = `Regional Breakdown — ${m.label} · Day ${state.lead} · ${isWets ? 'wETS (ALL)' : `@ ${state.thresh}"`}`;
+      document.getElementById('region-snap-grid').innerHTML = state.regions.map(r => {
+        const pool = getMatchedPeriodPool(state.lead, r.id);
+        const agg = pool.refPids.length ? aggregateModelOverPeriods(pool.refPids, m.id, state.lead, state.thresh, r.id) : null;
+        const isPartial = pool.isMatched && agg && agg.cases < pool.refN;
+        const active = r.id === state.region;
+        const nTag = !agg ? '—' : pool.isMatched ? `${agg.cases}/${pool.refN}` : `N=${agg.cases}`;
+        return `
+          <button class="reg-tile ${active ? 'active' : ''}" onclick="setRegion('${r.id}')">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <strong style="font-size:11px;color:${active ? '#7dd3fc' : '#e2e8f0'};">${r.short}</strong>
+              <span class="mono" style="font-size:9px;color:${isPartial ? '#fbbf24' : '#64748b'};">${nTag}</span>
+            </div>
+            <div class="mono" style="font-size:11px;display:flex;justify-content:space-between;">
+              <span style="color:${isWets ? '#a5b4fc' : '#38bdf8'};font-weight:700;">${isWets ? 'wETS' : 'ETS'} ${fmtNum(agg?.ets, 2)}</span>
+              <span style="color:#94a3b8;">${isWets ? 'wFB' : 'FB'} ${fmtNum(agg?.fbias, 2)}</span>
+            </div>
+          </button>`;
+      }).join('');
+    }
+
+    function renderTrendControls() {
+      ['wets', 'ets', 'fbias', 'fss', 'mae'].forEach(m => {
+        document.getElementById(`trend-metric-${m}`)?.classList.toggle('active', state.trendMetric === m);
+      });
+      document.getElementById('trend-model-chips').innerHTML = state.models.map(m => `
+        <button class="m-chip ${state.trendModels.includes(m.id) ? 'active' : ''}" onclick="toggleTrendModel('${m.id}')">
+          <span class="dot" style="background:${m.color}"></span>${m.label}
+        </button>`).join('');
+    }
+
+    function drawTrendCanvas() {
+      const canvas = document.getElementById('canvas-trend');
+      if (!canvas) return;
+      const { ctx, w, h } = setupHiDPICanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+
+      const reg = getActiveRegion();
+      const pool = getMatchedPeriodPool(state.lead, state.region);
+      const pids = pool.refPids;
+      const effMetric = (state.thresh === 'wets' && state.trendMetric === 'ets') ? 'wets' : state.trendMetric;
+      document.getElementById('trend-title').textContent = `Rolling Trend (${effMetric.toUpperCase()}) — ${reg.short} · Day ${state.lead} · ${effMetric === 'wets' ? 'Balanced Δt·√t' : `@ ${state.thresh}"`}`;
+      document.getElementById('trend-subtitle').textContent = pool.isMatched
+        ? `Filtered to ${pool.anchorLabel} verified periods (${pids.length} cases)`
+        : `Per-period verification over selected window (${pids.length} cases)`;
+
+      if (pids.length < 2) {
+        ctx.fillStyle = '#64748b'; ctx.font = '12px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
+        ctx.fillText('Select a multi-day window with ≥ 2 matched cases to view trend lines', w / 2, h / 2);
+        trendSeriesMeta = null; return;
+      }
+
+      const regScores = state.scoresByRegion[state.region] || {};
+      const series = state.trendModels.filter(id => state.modelMap[id]).map(id => {
+        const m = state.modelMap[id];
+        const vals = pids.map(pid => {
+          const sc = regScores[pid]?.[id]?.[String(state.lead)];
+          if (!sc) return null;
+          if (effMetric === 'mae') return sc.mae;
+          if (effMetric === 'wets') return computeWeightedMetrics(sc.thresholds)?.wets ?? null;
+          if (state.thresh === 'wets') {
+            const wObj = computeWeightedMetrics(sc.thresholds);
+            return effMetric === 'fbias' ? (wObj?.wfbias ?? null) : (wObj?.wfss ?? null);
+          }
+          return sc.thresholds?.[state.thresh]?.[effMetric] ?? null;
+        });
+        return { m, vals };
+      });
+
+      const allVals = series.flatMap(s => s.vals).filter(v => v != null && Number.isFinite(v));
+      if (!allVals.length) { trendSeriesMeta = null; return; }
+
+      const pad = { l: 48, r: 18, t: 14, b: 30 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      let minY = Math.min(...allVals), maxY = Math.max(...allVals);
+      if (effMetric === 'fbias') { minY = Math.min(0.5, minY); maxY = Math.max(1.5, maxY); }
+      else { minY = Math.min(0, minY); maxY = Math.max(minY + 0.1, maxY * 1.1); }
+
+      const sx = i => pad.l + (i / (pids.length - 1)) * pw;
+      const sy = v => pad.t + ph - ((v - minY) / (maxY - minY)) * ph;
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#64748b';
+      for (let i = 0; i <= 4; i++) {
+        const v = minY + (i / 4) * (maxY - minY);
+        const py = sy(v);
+        ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(w - pad.r, py); ctx.stroke();
+        ctx.textAlign = 'right'; ctx.fillText(v.toFixed(2), pad.l - 6, py + 3);
+      }
+
+      const step = Math.max(1, Math.ceil(pids.length / 8));
+      for (let i = 0; i < pids.length; i += step) {
+        const lbl = `${pids[i].slice(4, 6)}-${pids[i].slice(6, 8)} ${pids[i].slice(9)}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(lbl, sx(i), h - pad.b + 16);
+      }
+
+      for (const s of series) {
+        ctx.save();
+        ctx.strokeStyle = s.m.color;
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        let started = false;
+        s.vals.forEach((v, i) => {
+          if (v == null) { started = false; return; }
+          const x = sx(i), y = sy(v);
+          if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      trendSeriesMeta = { pids, series, pad, pw, effMetric };
+    }
+
+    // =========================================================================
+    // 11. STATE ACTIONS, LAZY REGION LOADING & INTERACTIONS
+    // =========================================================================
+    async function ensureRegionScoresLoaded(regionId) {
+      if (state.scoresByRegion[regionId]) return;
+      const reg = state.regionMap[regionId];
+      if (!reg || !state.live) return;
+      try {
+        const resp = await fetch(`./data/${reg.scores_file}`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        state.scoresByRegion[regionId] = await resp.json();
+      } catch (err) {
+        console.warn(`Region ${regionId} scores unavailable:`, err.message);
+        state.scoresByRegion[regionId] = {};
+      }
+    }
+
+    function renderActiveView() {
+      renderTopControls();
+      if (state.view === 'map') renderMapView();
+      else if (state.view === 'grid') renderGridView();
+      else renderScorecardView();
+    }
+
+    function setView(v) {
+      state.view = v;
+      hideWetsTooltip();
+      renderActiveView();
+    }
+
+    function setShiftFilter(sh) {
+      state.shiftFilter = sh;
+      const list = getFilteredPeriods();
+      if (list.length && !list.some(p => p.id === state.periodId)) {
+        state.periodId = (list.find(p => p.has_stage4) || list[0]).id;
+      }
+      renderActiveView();
+    }
+
+    function setAccumDays(days) {
+      state.accumDays = days;
+      const maxStart = 8 - days;
+      if (state.lead > maxStart) state.lead = maxStart;
+      state.gridSlots.forEach(s => { if (s.lead > maxStart) s.lead = maxStart; });
+      renderActiveView();
+    }
+
+    function setPeriodById(pid) {
+      state.periodId = pid;
+      const period = getCurrentPeriod();
+      if (period) {
+        const avail = getAvailableLeadStarts(period, state.modelId, state.accumDays);
+        if (avail.length && !avail.includes(state.lead)) state.lead = avail[0];
+      }
+      renderActiveView();
+    }
+
+    function stepPeriod(delta) {
+      const list = getFilteredPeriods();
+      const idx = list.findIndex(p => p.id === state.periodId);
+      if (idx < 0) return;
+      const next = Math.max(0, Math.min(list.length - 1, idx + delta));
+      setPeriodById(list[next].id);
+    }
+
+    function setLead(day) {
+      state.lead = Math.max(1, Math.min(8 - state.accumDays, day));
+      const period = getCurrentPeriod();
+      if (period && state.view === 'map') {
+        const avail = getAvailableLeadStarts(period, state.modelId, state.accumDays);
+        if (!avail.includes(state.lead)) {
+          const fallback = state.models.find(m => getAvailableLeadStarts(period, m.id, state.accumDays).includes(state.lead));
+          if (fallback) state.modelId = fallback.id;
+        }
+      }
+      renderActiveView();
+    }
+
+    function setModel(id) {
+      state.modelId = id;
+      const period = getCurrentPeriod();
+      if (period) {
+        const avail = getAvailableLeadStarts(period, id, state.accumDays);
+        if (avail.length && !avail.includes(state.lead)) state.lead = avail[0];
+      }
+      renderActiveView();
+    }
+
+    function setThresh(t) {
+      state.thresh = t;
+      renderActiveView();
+    }
+
+    async function setRegion(regionId) {
+      state.region = regionId;
+      if (regionId === 'conus') state.zoomRegion = false;
+      await ensureRegionScoresLoaded(regionId);
+      if (state.view === 'scorecard') {
+        await Promise.all(state.regions.map(r => ensureRegionScoresLoaded(r.id)));
+      }
+      renderActiveView();
+    }
+
+    function toggleZoomRegion() {
+      if (state.region === 'conus') return;
+      state.zoomRegion = !state.zoomRegion;
+      renderActiveView();
+    }
+
+    function setSmoothMode(mode) {
+      state.smoothMode = mode;
+      try { localStorage.setItem('qpf_smooth_mode', mode); } catch {}
+      renderActiveView();
+    }
+
+    function cycleSmoothMode() {
+      const order = ['auto', 'smooth', 'raw'];
+      setSmoothMode(order[(order.indexOf(state.smoothMode) + 1) % order.length]);
+    }
+
+    function setMapMode(mode) {
+      state.mapMode = mode;
+      renderActiveView();
+    }
+
+    function setDiffPalette(pal) {
+      state.diffPalette = pal;
+      renderActiveView();
+    }
+
+    function setGridCount(n) { state.gridCount = n; renderGridView(); }
+    function setGridDisplayMode(m) { state.gridDisplayMode = m; renderGridView(); }
+    function setGridSlotModel(idx, id) { state.gridSlots[idx].modelId = id; renderGridView(); }
+    function setGridSlotLead(idx, l) { state.gridSlots[idx].lead = l; renderGridView(); }
+
+    function inspectModel(modelId, lead = state.lead) {
+      state.modelId = modelId;
+      state.lead = Math.max(1, Math.min(8 - state.accumDays, lead));
+      state.view = 'map';
+      renderActiveView();
+    }
+
+    function setScoreWindow(w) { state.scoreWindow = w; renderScorecardView(); }
+    function setMatchModel(id) { state.matchModel = id; renderScorecardView(); }
+    function toggleFullMatchOnly() { state.fullMatchOnly = !state.fullMatchOnly; renderScorecardView(); }
+
+    function sortScorecard(key) {
+      if (state.sortKey === key) state.sortAsc = !state.sortAsc;
+      else {
+        state.sortKey = key;
+        state.sortAsc = (key === 'rank' || key === 'mae' || key === 'far' || key === 'bot3Pct' || key === 'label' || key === 'group');
+      }
+      renderScorecardView();
+    }
+
+    function setDecayMetric(m) { state.decayMetric = m; renderDecayControls(); drawDecayCanvas(); }
+    function toggleDecayModel(id) {
+      if (state.decayModels.includes(id)) {
+        if (state.decayModels.length > 1) state.decayModels = state.decayModels.filter(x => x !== id);
+      } else state.decayModels.push(id);
+      renderDecayControls();
+      drawDecayCanvas();
+    }
+
+    function applyDecayPreset(preset) {
+      const map = {
+        core: ['wpc', 'nbm', 'ecmwf', 'aifs', 'gfs'],
+        ai_vs_phys: ['aifs', 'aigfs', 'aifs_ens', 'ecmwf', 'gfs', 'ifs_ens'],
+        official_ens: ['wpc', 'ndfd', 'nbm', 'aifs_ens', 'ifs_ens', 'gefs_ens'],
+        cams: ['wpc', 'ndfd', 'refsbm', 'rrfs', 'hrrr'],
+      };
+      state.decayModels = (map[preset] || map.core).filter(id => state.modelMap[id]);
+      renderDecayControls();
+      drawDecayCanvas();
+    }
+
+    function setTrendMetric(m) { state.trendMetric = m; renderTrendControls(); drawTrendCanvas(); }
+    function toggleTrendModel(id) {
+      if (state.trendModels.includes(id)) {
+        if (state.trendModels.length > 1) state.trendModels = state.trendModels.filter(x => x !== id);
+      } else state.trendModels.push(id);
+      renderTrendControls();
+      drawTrendCanvas();
+    }
+
+    function toggleLoop() {
+      state.looping = !state.looping;
+      document.getElementById('loop-icon').textContent = state.looping ? '⏸' : '▶';
+      document.getElementById('loop-btn').classList.toggle('active', state.looping);
+      if (state.looping) {
+        const period = getCurrentPeriod();
+        const avail = period ? getAvailableLeadStarts(period, state.modelId, state.accumDays) : [];
+        if (avail.length > 1 && state.lead === avail[0]) setLead(avail[avail.length - 1]);
+        state.loopTimer = setInterval(() => {
+          const p = getCurrentPeriod();
+          const av = p ? getAvailableLeadStarts(p, state.modelId, state.accumDays) : [];
+          if (av.length < 2) return;
+          const idx = av.indexOf(state.lead);
+          const next = idx <= 0 ? av[av.length - 1] : av[idx - 1];
+          setLead(next);
+        }, 850);
+      } else {
+        clearInterval(state.loopTimer);
+      }
+    }
+
+    function toggleShortcutsModal(show) {
+      document.getElementById('shortcuts-modal').classList.toggle('hidden', !show);
+    }
+
+    function handleMapHover(e, el, isGrid = false) {
+      const rect = el.getBoundingClientRect();
+      const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+      const vp = getActiveViewport();
+      const lon = vp.lonMin + nx * (vp.lonMax - vp.lonMin);
+      const lat = vp.latMax - ny * (vp.latMax - vp.latMin);
+      const gx = Math.max(0, Math.min(GRID_W - 1, Math.round(((lon - LON_MIN) / (LON_MAX - LON_MIN)) * (GRID_W - 1))));
+      const gy = Math.max(0, Math.min(GRID_H - 1, Math.round(((LAT_MAX - lat) / (LAT_MAX - LAT_MIN)) * (GRID_H - 1))));
+      state.hoverPoint = { lon, lat, gx, gy };
+
+      if (isGrid) {
+        refreshGridCrosshairs();
+      } else {
+        if (state.mapMode === 'side') {
+          renderBordersRegionCrosshair(document.getElementById('canvas-side-borders-1'));
+          renderBordersRegionCrosshair(document.getElementById('canvas-side-borders-2'));
+        } else {
+          renderBordersRegionCrosshair(document.getElementById('canvas-borders'));
+        }
+        updateCursorHud();
+      }
+    }
+
+    function attachInteractions() {
+      const singleWrap = document.getElementById('map-single-wrap');
+      const divider = document.getElementById('swipe-divider');
+      let dragging = false;
+
+      const setSwipeFromX = (clientX) => {
+        const rect = singleWrap.getBoundingClientRect();
+        state.swipePos = Math.max(0.02, Math.min(0.98, (clientX - rect.left) / rect.width));
+        updateSwipeClip();
+      };
+      divider.addEventListener('pointerdown', (e) => { dragging = true; divider.setPointerCapture(e.pointerId); });
+      window.addEventListener('pointermove', (e) => { if (dragging) setSwipeFromX(e.clientX); });
+      window.addEventListener('pointerup', () => { dragging = false; });
+
+      singleWrap.addEventListener('mousemove', (e) => { if (!dragging) handleMapHover(e, singleWrap, false); });
+      singleWrap.addEventListener('mouseleave', () => {
+        state.hoverPoint = null;
+        renderBordersRegionCrosshair(document.getElementById('canvas-borders'));
+        updateCursorHud();
+      });
+
+      ['side-left-box', 'side-right-box'].forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener('mousemove', (e) => handleMapHover(e, el, false));
+        el.addEventListener('mouseleave', () => {
+          state.hoverPoint = null;
+          renderBordersRegionCrosshair(document.getElementById('canvas-side-borders-1'));
+          renderBordersRegionCrosshair(document.getElementById('canvas-side-borders-2'));
+          updateCursorHud();
+        });
+      });
+
+      // Scatter hover tooltip
+      const scCanvas = document.getElementById('canvas-scatter');
+      const scTip = document.getElementById('scatter-tooltip');
+      scCanvas.addEventListener('mousemove', (e) => {
+        const rect = scCanvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+        let hit = null, bestD = 16;
+        for (const p of scatterPointsMeta) {
+          const dist = Math.hypot(p.x - mx, p.y - my);
+          if (dist < bestD) { bestD = dist; hit = p; }
+        }
+        if (!hit) { scTip.classList.add('hidden'); return; }
+        const caseLine = hit.r.isMatched ? `Cases: ${hit.r.cases}/${hit.r.refN}` : `Cases: ${hit.r.cases}`;
+        const consLine = hit.r.rankedN > 0
+          ? `<div>Top 3: <strong style="color:#34d399;">${Math.round(hit.r.top3Pct)}%</strong> · Bot 3: <strong style="color:#fb7185;">${Math.round(hit.r.bot3Pct)}%</strong></div>`
+          : '';
+        const isWets = state.thresh === 'wets';
+        scTip.innerHTML = `<div style="font-weight:700;color:${hit.r.m.color};margin-bottom:3px;">${hit.r.m.label}${hit.r.isAnchor ? ' (Anchor)' : ''}</div>
+          <div>${isWets ? 'wETS' : 'ETS'}: <strong>${fmtNum(hit.r.ets, 3)}</strong>${!isWets && hit.r.wets != null ? ` · wETS: <strong style="color:#a5b4fc;">${hit.r.wets.toFixed(3)}</strong>` : ''}</div>
+          <div>${isWets ? 'wFBIAS' : 'Freq Bias'}: <strong>${fmtNum(hit.r.fbias, 2)}</strong></div>
+          ${consLine}
+          <div>${isWets ? 'wFSS' : 'FSS'}: <strong>${fmtNum(hit.r.fss, 3)}</strong> · ${caseLine}</div>`;
+        scTip.style.left = `${Math.min(rect.width - 190, Math.max(8, mx + 12))}px`;
+        scTip.style.top = `${Math.min(rect.height - 95, Math.max(8, my - 12))}px`;
+        scTip.classList.remove('hidden');
+      });
+      scCanvas.addEventListener('mouseleave', () => scTip.classList.add('hidden'));
+
+      // Lead-Time Decay hover & click-to-select lead day
+      const dcCanvas = document.getElementById('canvas-decay');
+      const dcTip = document.getElementById('decay-tooltip');
+      dcCanvas.addEventListener('mousemove', (e) => {
+        if (!decaySeriesMeta) { dcTip.classList.add('hidden'); return; }
+        const rect = dcCanvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const { series, pad, pw, effMetric } = decaySeriesMeta;
+        const idx = Math.max(0, Math.min(LEADS.length - 1, Math.round(((mx - pad.l) / pw) * (LEADS.length - 1))));
+        const ranked = series
+          .map(s => ({ m: s.m, pt: s.pts[idx] }))
+          .filter(x => x.pt.val != null)
+          .sort((a, b) => effMetric === 'mae' ? a.pt.val - b.pt.val : b.pt.val - a.pt.val);
+        if (!ranked.length) { dcTip.classList.add('hidden'); return; }
+        dcTip.innerHTML = `<div style="font-weight:700;color:#7dd3fc;margin-bottom:4px;">Day ${LEADS[idx].day} (${LEADS[idx].fhr})</div>` +
+          ranked.map(x => `<div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:${x.m.color};">${x.m.label}</span><strong>${x.pt.val.toFixed(3)}</strong></div>`).join('');
+        dcTip.style.left = `${Math.min(rect.width - 175, Math.max(8, mx + 14))}px`;
+        dcTip.style.top = `12px`;
+        dcTip.classList.remove('hidden');
+      });
+      dcCanvas.addEventListener('mouseleave', () => dcTip.classList.add('hidden'));
+      dcCanvas.addEventListener('click', (e) => {
+        if (!decaySeriesMeta) return;
+        const rect = dcCanvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const { pad, pw } = decaySeriesMeta;
+        const idx = Math.max(0, Math.min(LEADS.length - 1, Math.round(((mx - pad.l) / pw) * (LEADS.length - 1))));
+        setLead(LEADS[idx].day);
+      });
+
+      // Rolling Trend hover
+      const trCanvas = document.getElementById('canvas-trend');
+      const trTip = document.getElementById('trend-tooltip');
+      trCanvas.addEventListener('mousemove', (e) => {
+        if (!trendSeriesMeta) { trTip.classList.add('hidden'); return; }
+        const rect = trCanvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const { pids, series, pad, pw, effMetric } = trendSeriesMeta;
+        const idx = Math.max(0, Math.min(pids.length - 1, Math.round(((mx - pad.l) / pw) * (pids.length - 1))));
+        const items = series
+          .map(s => ({ m: s.m, v: s.vals[idx] }))
+          .filter(x => x.v != null)
+          .sort((a, b) => effMetric === 'mae' ? a.v - b.v : b.v - a.v);
+        if (!items.length) { trTip.classList.add('hidden'); return; }
+        trTip.innerHTML = `<div style="font-weight:700;color:#7dd3fc;margin-bottom:4px;">${pids[idx]}</div>` +
+          items.map(x => `<div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:${x.m.color};">${x.m.label}</span><strong>${x.v.toFixed(3)}</strong></div>`).join('');
+        trTip.style.left = `${Math.min(rect.width - 175, Math.max(8, mx + 14))}px`;
+        trTip.style.top = `12px`;
+        trTip.classList.remove('hidden');
+      });
+      trCanvas.addEventListener('mouseleave', () => trTip.classList.add('hidden'));
+
+      // Keyboard shortcuts
+      window.addEventListener('keydown', (e) => {
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+        if (e.key === 'Escape') { toggleShortcutsModal(false); return; }
+        if (e.key === '?') { toggleShortcutsModal(true); return; }
+        if (e.key === 'ArrowLeft') { e.preventDefault(); setLead(state.lead < 8 - state.accumDays ? state.lead + 1 : 1); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); setLead(state.lead > 1 ? state.lead - 1 : 8 - state.accumDays); }
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          const idx = state.models.findIndex(m => m.id === state.modelId);
+          const next = e.key === 'ArrowDown' ? (idx + 1) % state.models.length : (idx - 1 + state.models.length) % state.models.length;
+          setModel(state.models[next].id);
+        } else if (e.key === '[') { stepPeriod(1); }
+        else if (e.key === ']') { stepPeriod(-1); }
+        else if (e.key === '1') { setAccumDays(1); }
+        else if (e.key === '2') { setAccumDays(2); }
+        else if (e.key === '3') { setAccumDays(3); }
+        else if (e.key.toLowerCase() === 's') { cycleSmoothMode(); }
+        else if (e.key.toLowerCase() === 'z') { toggleZoomRegion(); }
+        else if (e.code === 'Space') { e.preventDefault(); toggleLoop(); }
+      });
+
+      window.addEventListener('resize', () => {
+        if (state.view === 'scorecard') {
+          renderScorecardView();
+        } else if (state.view === 'map') {
+          if (state.mapMode === 'side') {
+            renderBordersRegionCrosshair(document.getElementById('canvas-side-borders-1'));
+            renderBordersRegionCrosshair(document.getElementById('canvas-side-borders-2'));
+          } else {
+            renderBordersRegionCrosshair(document.getElementById('canvas-borders'));
+          }
+        } else if (state.view === 'grid') {
+          for (let i = 0; i < state.gridCount; i++) {
+            renderBordersRegionCrosshair(document.getElementById(`grid-borders-${i}`));
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 12. BOOTSTRAP (LIVE ARCHIVE WITH AUTOMATIC DEMO MODE FALLBACK)
+    // =========================================================================
+    async function bootstrap() {
+      await loadUsAtlasGeometry();
+
+      try {
+        const [mResp, sResp] = await Promise.all([
+          fetch('./data/manifest.json'),
+          fetch('./data/scores.json'),
+        ]);
+        if (!mResp.ok) throw new Error('manifest not found');
+        const manifest = await mResp.json();
+        const conusScores = sResp.ok ? await sResp.json() : {};
+
+        state.live = true;
+        state.manifest = manifest;
+        state.logMin = manifest.grid?.log_min_in || 0.01;
+        state.logMax = manifest.grid?.log_max_in || 25.0;
+        decodeLUT = buildDecodeLUT(state.logMin, state.logMax);
+
+        state.models = (manifest.models || DEFAULT_MODELS).map(m => ({
+          ...m,
+          color: MODEL_COLORS[m.id] || '#38bdf8',
+        }));
+        state.modelMap = Object.fromEntries(state.models.map(m => [m.id, m]));
+        state.regions = manifest.regions?.length ? manifest.regions : DEFAULT_REGIONS;
+        state.regionMap = Object.fromEntries(state.regions.map(r => [r.id, r]));
+        buildRegionLandMasks();
+
+        state.periods = manifest.periods || [];
+        state.scoresByRegion = { conus: conusScores };
+
+        const gen = (manifest.generated_utc || '').slice(5, 16).replace('T', ' ') + 'Z';
+        const badge = document.getElementById('status-badge');
+        badge.className = 'pill-badge badge-live';
+        badge.textContent = `● LIVE ARCHIVE · ${gen}`;
+
+        // Background-preload regional scorecards so Regional Breakdown populates seamlessly
+        state.regions.filter(r => r.id !== 'conus').forEach(r => ensureRegionScoresLoaded(r.id));
+      } catch {
+        state.live = false;
+        decodeLUT = buildDecodeLUT(0.01, 25.0);
+        const demo = generateDemoArchive();
+        state.models = demo.models;
+        state.modelMap = Object.fromEntries(state.models.map(m => [m.id, m]));
+        state.regions = DEFAULT_REGIONS;
+        state.regionMap = Object.fromEntries(state.regions.map(r => [r.id, r]));
+        state.periods = demo.periods;
+        state.scoresByRegion = demo.scoresByRegion;
+
+        const badge = document.getElementById('status-badge');
+        badge.className = 'pill-badge badge-demo';
+        badge.textContent = '● DEMO MODE (30d Preview)';
+      }
+
+      const firstVerified = state.periods.find(p => p.has_stage4) || state.periods[0];
+      state.periodId = firstVerified ? firstVerified.id : null;
+      if (!state.modelMap[state.modelId] && state.models.length) state.modelId = state.models[0].id;
+
+      attachInteractions();
+      renderActiveView();
+    }
+
+    window.addEventListener('DOMContentLoaded', bootstrap);
+  </script>
+</body>
+</html>
